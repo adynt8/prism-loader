@@ -146,7 +146,12 @@ After the first launch, Prism's folder is in **Files → On My iPhone → Discor
 - If I give you a `bundleURL`, paste it here and Prism will update its own code
   in the background. New versions apply the next time you open Discord.
 
-If Discord crashes right when it opens, set `enabled` to `false` the same way
+If a plugin makes Discord crash as it opens, Prism notices: after two crashes
+in a row, the next launch starts in **safe mode** with plugins off and a
+message saying so. Go to Prism's settings, turn off or remove the plugin you
+added last, and reopen Discord.
+
+If Discord still crashes right when it opens, set `enabled` to `false` the same way
 (the Files app works even when Discord won't open), then tell me.
 
 ## Updating
