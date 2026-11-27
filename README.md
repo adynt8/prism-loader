@@ -15,8 +15,10 @@ Prism **does**:
 Prism **never**:
 - Reads, stores or sends your Discord login or token. You sign in to Discord
   normally, and Prism doesn't touch it.
-- Sends messages, joins servers or does anything else on your behalf. No bots,
-  no automation, no scraping.
+- Sends messages or joins servers for you, or does anything by itself. No
+  bots, no automation, no scraping. The one thing that changes anything on
+  your account is the optional **Read All** plugin, and only when you tap its
+  button: it marks your unread channels as read, the same as doing it by hand.
 - Talks to any server of its own. The only things it downloads are its own
   code, from an address *you* put in its settings (and only if you do).
 
@@ -97,14 +99,20 @@ There's a **Prism** section just below Account:
 - **Plugins.** Tap **Browse plugins** to see what's available and install
   with one tap; each shows who made it. Installed plugins get an on/off
   switch, an options page and a Remove button, and update themselves when a
-  new version is published. The first three:
+  new version is published. To start with:
+  - **Member Count** shows a server's online and total members next to its
+    name.
+  - **Declutter** hides extras: the gift button, nameplates, avatar
+    decorations, profile effects, server tags.
+  - **Read All** adds a button that marks everything as read.
   - **Text Tint** gives uncoloured text an accent colour.
   - **Custom Font** swaps Discord's font for one built into iOS (code stays
     monospaced).
   - **Text Size** makes text bigger or smaller.
 
-  These change Discord's menus, settings and other React Native text. On
-  iPhone, Discord draws chat messages natively, so those may not change.
+  The text plugins change Discord's menus, settings and other React Native
+  text. On iPhone, Discord draws chat messages natively, so those may not
+  change.
   Plugins are code running inside Discord, so only the ones I've reviewed
   and added are listed.
 - **Themes.** Pick from the list; each shows who made it. Midnight (pure
