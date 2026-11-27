@@ -27,7 +27,7 @@ WARNINGS := -Wall -Wextra -Werror \
             -Wnullable-to-nonnull-conversion
 CFLAGS   := -fobjc-arc -Os -g $(WARNINGS) -I$(BUILD) -Isrc -DPRISM_VERSION='"$(VERSION)"'
 
-LIB_SRCS := src/PrismHook.m src/PrismFS.m src/PrismURLProtocol.m src/PrismBundle.m src/PrismLoader.m
+LIB_SRCS := src/PrismLog.m src/PrismHook.m src/PrismFS.m src/PrismURLProtocol.m src/PrismBundle.m src/PrismLoader.m
 HEADERS  := $(wildcard src/*.h)
 JS_SRCS  := $(shell find ../src -name '*.ts') ../scripts/build.mjs ../scripts/embed.mjs ../package.json
 
@@ -49,10 +49,10 @@ $(DYLIB): $(LIB_SRCS) $(HEADERS) $(EMBEDDED)
 
 # Host tests: the router and URL protocol only (the RN hooks need the app).
 TEST_BIN := $(BUILD)/prism-tests
-$(TEST_BIN): test/PrismTests.m src/PrismHook.m src/PrismFS.m src/PrismURLProtocol.m $(HEADERS)
+$(TEST_BIN): test/PrismTests.m src/PrismLog.m src/PrismHook.m src/PrismFS.m src/PrismURLProtocol.m $(HEADERS)
 	@mkdir -p $(BUILD)
 	$(MAC_CC) -mmacosx-version-min=$(MIN_MAC) $(CFLAGS) -framework Foundation \
-	  test/PrismTests.m src/PrismHook.m src/PrismFS.m src/PrismURLProtocol.m -o $@
+	  test/PrismTests.m src/PrismLog.m src/PrismHook.m src/PrismFS.m src/PrismURLProtocol.m -o $@
 
 test: $(TEST_BIN)
 	./$(TEST_BIN)

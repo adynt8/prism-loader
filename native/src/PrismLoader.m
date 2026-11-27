@@ -29,6 +29,7 @@
 #endif
 
 static NSString *const kPrismScriptURL = @"https://prism.local/prism.js";
+static NSString *const kPrismPreludeURL = @"https://prism.local/prelude.js";
 
 /** Hermes bytecode files start with this magic number (little endian). */
 static const uint64_t kHermesMagic = 0x1F1903C103BC1FC6ULL;
@@ -74,6 +75,42 @@ static id PrismMakeSource(NSURL *url, NSData *data) {
   return source;
 }
 
+/**
+ * A one-line script run just before the runtime:
+ *   globalThis.__PRISM_NATIVE__ = { loaderVersion, bundleSource, boot: <boot.json> };
+ * boot.json holds preferences the runtime needs before Discord renders
+ * (theme, experiments, built-in plugins); reading it here keeps that synchronous.
+ */
+static NSData *PrismPrelude(PrismBundle *bundle) {
+  NSDictionary *boot = @{};
+  NSString *path = [PrismRootDirectory() stringByAppendingPathComponent:@"boot.json"];
+  NSData *raw = [NSData dataWithContentsOfFile:path];
+  if (raw.length > 256 * 1024) {
+    PrismLog(@"boot.json is too large; ignoring it");
+  } else if (raw.length) {
+    id json = [NSJSONSerialization JSONObjectWithData:raw options:0 error:nil];
+    if ([json isKindOfClass:[NSDictionary class]]) {
+      boot = json;
+    } else {
+      PrismLog(@"boot.json is not a JSON object; ignoring it");
+    }
+  }
+  NSDictionary *info = @{
+    @"loaderVersion" : @PRISM_VERSION,
+    @"bundleSource" : PrismBundleSourceName(bundle.source),
+    @"boot" : boot,
+  };
+  NSData *json = [NSJSONSerialization dataWithJSONObject:info options:0 error:nil];
+  NSString *text = json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : nil;
+  if (!text) text = @"{}";
+  // U+2028/2029 are valid in JSON but were line terminators in older JS.
+  text = [[text stringByReplacingOccurrencesOfString:@"\u2028" withString:@"\\u2028"]
+      stringByReplacingOccurrencesOfString:@"\u2029"
+                                withString:@"\\u2029"];
+  NSString *script = [NSString stringWithFormat:@"globalThis.__PRISM_NATIVE__=%@;", text];
+  return [script dataUsingEncoding:NSUTF8StringEncoding] ?: [NSData data];
+}
+
 static NSString *PrismDescribeScript(NSData *data) {
   uint64_t magic = 0;
   if (data.length >= sizeof(magic)) [data getBytes:&magic length:sizeof(magic)];
@@ -105,6 +142,8 @@ static void PrismInjectOnce(id instance, NSString *kind, NSData *discordScript,
     }
     PrismLog(@"Injecting %@ bundle into %@ (%@)", PrismBundleSourceName(bundle.source), kind,
              PrismDescribeScript(bundle.data));
+    // Queued in order on the JS thread: prelude, Prism, then Discord's bundle.
+    inject(PrismPrelude(bundle), [NSURL URLWithString:kPrismPreludeURL]);
     inject(bundle.data, [NSURL URLWithString:kPrismScriptURL]);
   } @catch (NSException *e) {
     PrismLog(@"Injection into %@ failed: %@: %@", kind, e.name, e.reason);
@@ -223,6 +262,7 @@ __attribute__((constructor)) static void PrismLoaderInit(void) {
 
     NSString *root = PrismRootDirectory();
     [PrismRouter setRootDirectory:root];  // also creates the folder
+    PrismLogSetFile([root stringByAppendingPathComponent:@"prism.log"]);
     PrismConfig *config = [PrismConfig shared];
     if (!config.enabled) {
       PrismLog(@"Disabled in config.json; not loading");

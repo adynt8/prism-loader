@@ -1,9 +1,12 @@
 #import "PrismFS.h"
+#import "PrismLog.h"
 
 #include <errno.h>
 #include <sys/stat.h>
 
 const NSUInteger PrismFSMaxBodySize = 16 * 1024 * 1024;
+const NSUInteger PrismLogMaxBodySize = 256 * 1024;
+const NSUInteger PrismLogMaxLines = 500;
 
 static const NSUInteger kMaxComponents = 64;
 static const NSUInteger kMaxComponentBytes = 255;
@@ -85,7 +88,8 @@ static PrismPathCheck PrismCheckNoSymlinks(NSString *root, NSArray<NSString *> *
 static BOOL PrismIsProtected(NSArray<NSString *> *components) {
   if (components.count != 1) return NO;
   NSString *name = components[0].lowercaseString;
-  return [name isEqualToString:@"config.json"] || [name isEqualToString:@"prism.js"];
+  return [name isEqualToString:@"config.json"] || [name isEqualToString:@"prism.js"] ||
+         [name isEqualToString:@"prism.log"];
 }
 
 static NSString *PrismContentTypeFor(NSString *path) {
@@ -114,7 +118,7 @@ static PrismInfoProvider gInfoProvider = nil;
                                  withIntermediateDirectories:YES
                                                   attributes:nil
                                                        error:&error]) {
-    NSLog(@"[Prism] Could not create %@: %@", root, error.localizedDescription);
+    PrismLog(@"Could not create %@: %@", root, error.localizedDescription);
   }
   // Resolve once (on iOS /var is a link to /private/var) so the per-request
   // symlink walk only has to look below the root.
@@ -153,6 +157,11 @@ static PrismInfoProvider gInfoProvider = nil;
     return [PrismHTTPResponse status:200 json:provider ? provider() : @{@"name" : @"Prism"}];
   }
 
+  if (segments.count == 1 && [segments[0] isEqualToString:@"log"]) {
+    if (![method isEqualToString:@"POST"]) return [PrismHTTPResponse status:405 error:@"Use POST"];
+    return [self logLines:body];
+  }
+
   if (segments.count < 2 || ![segments[0] isEqualToString:@"fs"]) {
     return [PrismHTTPResponse status:404 error:@"Not found"];
   }
@@ -183,6 +192,27 @@ static PrismInfoProvider gInfoProvider = nil;
   if ([op isEqualToString:@"exists"]) return [self existsPath:path method:method];
   if ([op isEqualToString:@"list"]) return [self listPath:path method:method];
   return [PrismHTTPResponse status:404 error:@"Unknown fs operation"];
+}
+
+/** Body: {"lines":[{"level":"info|warn|error|debug","text":"[Prism:scope] ..."}]} */
++ (PrismHTTPResponse *)logLines:(NSData *)body {
+  if (body.length > PrismLogMaxBodySize) return [PrismHTTPResponse status:413 error:@"Too much log data"];
+  id json = body.length ? [NSJSONSerialization JSONObjectWithData:body options:0 error:nil] : nil;
+  NSArray *lines = [json isKindOfClass:[NSDictionary class]] ? json[@"lines"] : nil;
+  if (![lines isKindOfClass:[NSArray class]]) return [PrismHTTPResponse status:400 error:@"Expected {\"lines\":[...]}"];
+  NSUInteger count = 0;
+  for (id entry in lines) {
+    if (count >= PrismLogMaxLines) break;
+    if (![entry isKindOfClass:[NSDictionary class]]) continue;
+    NSString *text = entry[@"text"];
+    if (![text isKindOfClass:[NSString class]] || text.length == 0) continue;
+    // Anything that didn't come from Prism's logger is labelled as such.
+    if (![text hasPrefix:@"[Prism"]) text = [@"[Prism:js] " stringByAppendingString:text];
+    NSString *level = entry[@"level"];
+    PrismLogLine(text, [level isKindOfClass:[NSString class]] && [level isEqualToString:@"error"]);
+    count++;
+  }
+  return [PrismHTTPResponse status:200 json:@{@"ok" : @YES, @"count" : @(count)}];
 }
 
 + (PrismHTTPResponse *)readPath:(NSString *)path components:(NSArray<NSString *> *)components method:(NSString *)method {

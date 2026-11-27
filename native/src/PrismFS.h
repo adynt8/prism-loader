@@ -2,6 +2,7 @@
 // can be unit tested on macOS.
 //
 //   GET          /info                 loader and bundle info (JSON)
+//   POST         /log                  {"lines":[{level,text}]} into the system log and prism.log
 //   GET          /fs/read/<path>       file contents, 404 if missing
 //   PUT|POST     /fs/write/<path>      write the request body (creates folders)
 //   DELETE|POST  /fs/delete/<path>     remove a file or folder, 404 if missing
@@ -11,7 +12,7 @@
 // Every <path> is relative to the root folder (Documents/Prism on device).
 // Paths with "..", NUL bytes or any symlink along the way are refused, so
 // nothing outside the root can be read or written. Root-level files the
-// loader itself trusts (config.json, prism.js) are read-only from here.
+// loader itself owns (config.json, prism.js, prism.log) are read-only from here.
 
 #import <Foundation/Foundation.h>
 
@@ -19,6 +20,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /** Largest request body /fs/write accepts. */
 extern const NSUInteger PrismFSMaxBodySize;
+/** Limits for one POST /log. */
+extern const NSUInteger PrismLogMaxBodySize;
+extern const NSUInteger PrismLogMaxLines;
 
 @interface PrismHTTPResponse : NSObject
 @property (nonatomic, readonly) NSInteger status;

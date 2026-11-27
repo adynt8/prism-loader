@@ -89,6 +89,30 @@ The first time you open it, iOS may ask to let Discord find devices on your
 local network. That's only for people developing plugins, so you can tap
 **Don't Allow**.
 
+## Using Prism
+
+Open Discord's settings (tap your avatar on the **You** tab, then the gear).
+There's a **Prism** section just below Account:
+
+- **Plugins.** Built-in cosmetic plugins you can switch on and off, each with
+  its own options:
+  - **Text Tint** gives uncoloured text an accent colour.
+  - **Custom Font** swaps Discord's font for one built into iOS (code stays
+    monospaced).
+  - **Text Size** makes text bigger or smaller.
+
+  These change Discord's menus, settings and other React Native text. On
+  iPhone, Discord draws chat messages natively, so those may not change.
+- **Themes.** Midnight (pure black), Nord, Catppuccin Mocha, Dracula and
+  Rosé Pine. Themes apply while Discord's own Appearance is set to a dark
+  theme. Restart Discord after picking one so every screen picks it up.
+- **Experiments.** Shows Discord's internal Experiments screen. It's off by
+  default and asks before turning on. Changing experiments can break things,
+  and using unreleased features is against Discord's Terms of Service, so
+  leave it off unless you know what you're doing.
+- **Export diagnostics.** Saves information for a bug report into the Prism
+  folder (see below).
+
 ## Settings and turning Prism off
 
 After the first launch, Prism's folder is in **Files → On My iPhone → Discord
@@ -130,11 +154,16 @@ Message me (or open an issue, if you have access to the repo) with:
    name, for example `Prism-0.1.0`).
 3. **The patch script's output**, if the problem was while patching. Just copy
    everything it printed.
-4. **Logs**, if you have a Mac: plug in your iPhone, open **Console.app**,
-   select your iPhone in the sidebar, click **Start**, type `Prism` in the
-   search box, reproduce the problem, then select all and copy. If you're on
-   Windows, describe what happened and when; that's fine too.
+4. **Prism's log files** (no computer needed). Reproduce the problem, then in
+   the **Files** app go to On My iPhone → Discord → Prism and send me
+   `prism.log` and `status.json`. If the problem is with the Prism settings
+   or a theme, also tap **Export diagnostics** in Prism's settings and send
+   the files in the `debug` folder.
+
+   `prism.log` starts fresh every time Discord opens, so send it before you
+   reopen Discord.
 
 Before sending logs, skim them: they can include server or channel names you'd
-rather not share. They never include your password or token, and I'll never
+rather not share. `debug/modules.json` only lists the names of Discord's code
+modules, nothing about you or your messages. They never include your password or token, and I'll never
 ask for either.

@@ -6,6 +6,7 @@
 #import <Foundation/Foundation.h>
 
 #import "PrismFS.h"
+#import "PrismLog.h"
 #import "PrismURLProtocol.h"
 
 static int gFailures = 0;
@@ -137,6 +138,18 @@ static void TestRouter(NSString *root) {
   NSMutableData *big = [NSMutableData dataWithLength:PrismFSMaxBodySize + 1];
   Check([PrismRouter handleMethod:@"PUT" url:URL(@"/fs/write/big.bin") body:big].status == 413, @"oversized body is 413");
 
+  // Log endpoint.
+  r = Call(@"POST", @"/log",
+           @"{\"lines\":[{\"level\":\"info\",\"text\":\"[Prism:test] hello\"},"
+           @"{\"level\":\"error\",\"text\":\"no prefix\"},{\"text\":5},\"junk\"]}");
+  Check(r.status == 200 && [JSON(r)[@"count"] integerValue] == 2, @"/log accepts lines, skips junk");
+  Check(Call(@"POST", @"/log", @"not json").status == 400, @"/log rejects non-JSON");
+  Check(Call(@"GET", @"/log", nil).status == 405, @"/log is POST only");
+  NSMutableData *bigLog = [NSMutableData dataWithLength:PrismLogMaxBodySize + 1];
+  Check([PrismRouter handleMethod:@"POST" url:URL(@"/log") body:bigLog].status == 413, @"/log body is capped");
+  Check(Call(@"PUT", @"/fs/write/prism.log", @"x").status == 403, @"prism.log is read-only");
+  Check(Call(@"PUT", @"/fs/write/boot.json", @"{}").status == 200, @"boot.json is writable");
+
   r = Call(@"GET", @"/info", nil);
   Check(r.status == 200 && [JSON(r)[@"name"] isEqualToString:@"Prism"], @"/info returns the provider's JSON");
   Check(Call(@"POST", @"/info", @"").status == 405, @"/info is GET only");
@@ -177,8 +190,19 @@ int main(void) {
     }];
     PrismURLProtocolInstall();
 
+    PrismLog(@"test line %d", 42);  // before the file is set: buffered
+
     TestRouter(root);
     TestProtocol();
+
+    NSString *logPath = [root stringByAppendingPathComponent:@"prism.log"];
+    PrismLogSetFile(logPath);
+
+    PrismLogFlush();
+    NSString *logText = [NSString stringWithContentsOfFile:logPath encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    Check([logText containsString:@"[Prism] test line 42"], @"native lines reach prism.log");
+    Check([logText containsString:@"[Prism:test] hello"], @"JS lines from /log reach prism.log");
+    Check([logText containsString:@"[Prism:js] no prefix"], @"unprefixed JS lines are labelled");
 
     [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
     printf("\n%d/%d checks passed\n", gChecks - gFailures, gChecks);
