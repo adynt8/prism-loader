@@ -3,7 +3,8 @@
 //   1. config.json "devServerURL"  <url>/prism.js, 3 s timeout (development)
 //   2. Documents/Prism/prism.js    cache, refreshed in the background from
 //                                  config.json "bundleURL" for next launch
-//   3. Embedded copy               compiled into the dylib by the Makefile
+//   3. <App>.app/Prism/prism.js    added by `prism-patch.py --embed-bundle`
+//   4. Embedded copy               compiled into the dylib by the Makefile
 //
 // Resolution starts on a background queue as soon as the dylib loads, so by
 // the time React Native asks for its bundle the answer is usually ready.
@@ -16,6 +17,7 @@ typedef NS_ENUM(NSInteger, PrismBundleSource) {
   PrismBundleSourceNone,
   PrismBundleSourceDevServer,
   PrismBundleSourceCache,
+  PrismBundleSourceApp,
   PrismBundleSourceEmbedded,
 };
 
@@ -32,7 +34,7 @@ NSString *PrismBundleSourceName(PrismBundleSource source);
 @interface PrismBundle : NSObject
 @property (nonatomic, readonly) NSData *data;
 @property (nonatomic, readonly) PrismBundleSource source;
-/** Where it came from (dev server URL, cache file, or embedded). */
+/** Where it came from (dev server URL, file path, or "embedded"). */
 @property (nonatomic, readonly, copy) NSString *origin;
 
 /** Starts resolving in the background. Call once, early. */

@@ -1,122 +1,140 @@
 # Prism
 
-A cosmetic Discord client mod for iOS. This repo is the JS plugin runtime that
-runs inside Discord's Hermes engine.
+Prism is a small mod for the Discord iPhone app that adds **cosmetic changes
+only**: themes, colors, and tweaks to how things look. You install it yourself,
+on your own phone, on a copy of Discord you patch yourself.
 
-**Scope:** cosmetic/UI plugins and themes only. Prism never reads, stores or
-sends Discord tokens or credentials, and does no self-botting, automation or
-scraping. We ship the dylib and patch script, never prepatched IPAs.
+Working on Prism itself? See [DEVELOPING.md](DEVELOPING.md).
 
-## Layout
+## What Prism does and doesn't do
 
-| File | What it does |
-| --- | --- |
-| `src/logger.ts` | `nativeLoggingHook` or console, 500-entry ring buffer, scoped loggers |
-| `src/metro.ts` | Wraps Metro's `__d`; `find` / `findAll` / `findModule` / `waitFor` / `subscribe` over initialized modules (also checks `.default`) |
-| `src/filters.ts` | `byProps`, `byDisplayName`, `byName`, `byStoreName` |
-| `src/patcher.ts` | Stackable `before` / `after` / `instead`, clean unpatch, errors logged not thrown, `createScopedPatcher` |
-| `src/storage.ts` | `fetch` to `https://prism.local/fs/read|write|delete|exists|list/…` with in-memory fallback; `createKVStore` |
-| `src/plugins.ts` | Loads `plugins.json`, per-plugin scoped API, start/stop/enable/disable/install/uninstall/reload |
-| `src/index.ts` | Installs the Metro hook synchronously, exposes `globalThis.prism`, starts plugins |
-| `plugins/accent-text` | Example cosmetic plugin |
-| `native/` | iOS loader dylib (Objective-C, Foundation only); see below |
-| `scripts/embed.mjs` | Release build of the runtime as a C header, embedded in the dylib |
+Prism **does**:
+- Change how Discord looks, through small plugins (for example, tinting text).
+- Keep its files in a `Prism` folder you can see in the Files app.
 
-## Commands
+Prism **never**:
+- Reads, stores or sends your Discord login or token. You sign in to Discord
+  normally, and Prism doesn't touch it.
+- Sends messages, joins servers or does anything else on your behalf. No bots,
+  no automation, no scraping.
+- Talks to any server of its own. The only things it downloads are its own
+  code, from an address *you* put in its settings (and only if you do).
 
-```bash
-npm install
-npm run typecheck
-npm run build        # dist/prism.js + dist/plugins/*
-npm test             # build + Node smoke test with a fake Metro runtime
-npm run serve        # watch + serve dist/ on 0.0.0.0:4040
-```
+If anyone ever asks for your Discord token "to set up Prism", it's a scam.
 
-`npm run serve` bakes `http://<your LAN IP>:4040` into the runtime it serves,
-so a phone on the same Wi-Fi syncs `/plugins.json` from your machine on boot.
-Set `PRISM_HOST` to override the detected IP.
+## Read this first: the risk
 
-## Hermes constraints
+**Modifying the Discord app breaks Discord's Terms of Service.** Discord can
+suspend or ban accounts that use client mods. Bans for purely cosmetic mods
+are rare, but rare isn't never, and no one can promise it won't happen to
+you. If losing your account would be a big deal, don't use Prism, or try it on
+a second account first.
 
-Bundles are esbuild IIFEs targeting `es2016` with `supported: { class: false }`,
-so any `class` syntax (ours or a dependency's) fails the build. Async functions
-are lowered to generators.
+Also:
+- Sideloaded apps signed with a free Apple ID **stop opening after 7 days**
+  unless SideStore or AltStore refreshes them. Refresh every few days.
+- The patched app is separate from the App Store one and **doesn't update
+  itself**. When Discord updates, you patch the new version yourself.
+- **Don't share your patched IPA**, and don't download Discord IPAs from
+  websites. Those sites are piracy, and their files can contain malware. Each
+  person patches the copy from their own device. That's why you get a patch
+  script, not an app.
 
-## Writing a plugin
+## What you need
 
-`plugins/<id>/manifest.json` (id must match the folder) and `plugins/<id>/index.ts`:
+- A computer with **Python 3.8 or newer**. A Mac already has it (if not, run
+  `xcode-select --install`). On Windows, install it from python.org.
+- **SideStore or AltStore** set up on your iPhone (see their own guides:
+  sidestore.io, altstore.io).
+- A **decrypted Discord IPA**, dumped from a device you own. App Store apps are
+  encrypted, and Prism can't patch an encrypted one. The script checks this
+  and stops with a clear message if yours is still encrypted.
+- The **Prism package** I sent you: `Prism.dylib`, `prism-patch.py`,
+  `prism.js` and this README, all in one folder.
 
-```ts
-import type { PluginDefinition } from "../../src/plugins";
+## Patch Discord
 
-const plugin: PluginDefinition = {
-  async start({ metro, filters, patcher, logger, storage, active }) {
-    const Thing = await metro.waitFor(filters.byProps("someExport"));
-    patcher.after(Thing, "someExport", (args, ret) => ret);
-  },
-};
-export default plugin;
-```
+1. Put your `Discord.ipa` in the same folder as the Prism files.
+2. Open Terminal (Mac) or Command Prompt (Windows) in that folder and run:
 
-Everything done through `api.patcher` and `api.metro.subscribe` is undone on
-stop. Check `api.active` after any `await` in `start()`.
+   ```bash
+   python3 prism-patch.py Discord.ipa --strip-extensions --embed-bundle prism.js
+   ```
 
-## Native loader (`native/`)
+   On Windows, type `py` instead of `python3`.
 
-`Prism.dylib` loads the runtime into React Native before Discord's bundle and
-serves `https://prism.local` to it. Build on a Mac with Xcode and Node:
+   - `--strip-extensions` removes Discord's extras (share sheet, widgets,
+     notification extensions). **Use it with a free Apple ID**: each extension
+     counts against Apple's limit of 10 app IDs a week, and Discord has enough
+     to hit it. You lose those extras, but chat and normal notifications still
+     work.
+   - `--embed-bundle prism.js` puts Prism's code inside the app, so it works
+     straight away with no setup.
 
-```bash
-npm install
-make -C native          # native/build/Prism.dylib (iOS arm64, warnings are errors)
-make -C native test     # router + URL protocol tests on the Mac
-```
+3. When it says `✓ Done`, you'll have `Discord-Prism.ipa` next to the original.
+   The script never changes your original IPA and doesn't upload anything.
 
-CI (`.github/workflows/ci.yml`) runs the same build and tests on a macOS
-runner and uploads the dylib as an artifact.
+If it stops with an `✗` message, it says why (for example "still
+FairPlay-encrypted"). Nothing is changed when it fails.
 
-How it works:
+## Install it
 
-- **Hooks.** `-[RCTInstance _loadScriptFromSource:]` (bridgeless, Discord 355)
-  and `-[RCTCxxBridge executeApplicationScript:url:async:]` (bridge fallback).
-  Each calls the original with Prism's script, then with Discord's, once per
-  instance. If React Native isn't loaded yet when the dylib starts, hooks go
-  in as soon as its image appears.
-- **Bundle source**, first that works: `devServerURL` from `config.json`
-  (`<url>/prism.js`, 3 s timeout) → cached `Documents/Prism/prism.js` → the
-  copy embedded at build time. If `bundleURL` is set, the cache is refreshed
-  from it in the background on every launch, for the next launch.
-- **`https://prism.local`** via an `NSURLProtocol`, also added to the default
-  and ephemeral `NSURLSessionConfiguration` so React Native's `fetch()` sees it:
-  `GET /info`, `GET /fs/read/<p>`, `PUT|POST /fs/write/<p>`,
-  `DELETE|POST /fs/delete/<p>`, `GET /fs/exists/<p>`, `GET /fs/list[/<p>]`.
-  Paths are confined to `Documents/Prism`: `..`, NUL, backslashes and any
-  symlink on the way are refused, and the loader's own `config.json` and
-  `prism.js` are read-only from JS.
-- **Logs** start with `[Prism]` (Console.app, or `idevicesyslog | grep Prism`).
+**SideStore:** open SideStore → My Apps → **+** → pick `Discord-Prism.ipa`.
+**AltStore:** open AltStore → My Apps → **+** → pick `Discord-Prism.ipa`.
 
-`Documents/Prism/config.json` (a template is written on first launch):
+If it asks whether to remove app extensions, say yes. The sideloaded copy
+installs next to the App Store Discord, so sign in again in the new one.
+
+The first time you open it, iOS may ask to let Discord find devices on your
+local network. That's only for people developing plugins, so you can tap
+**Don't Allow**.
+
+## Settings and turning Prism off
+
+After the first launch, Prism's folder is in **Files → On My iPhone → Discord
+→ Prism**. `config.json` there has three settings:
 
 ```json
 {
   "enabled": true,
-  "devServerURL": "http://192.168.1.20:4040",
-  "bundleURL": "https://example.com/prism.js"
+  "devServerURL": "",
+  "bundleURL": ""
 }
 ```
 
-`enabled: false` turns Prism off without reinstalling. `bundleURL` must be
-https; `devServerURL` may be plain http, which needs the app to allow it under
-App Transport Security (the loader logs when ATS blocks it).
+- To **turn Prism off** without reinstalling, change `true` to `false`, then
+  force-quit and reopen Discord.
+- Leave `devServerURL` empty; it's for development.
+- If I give you a `bundleURL`, paste it here and Prism will update its own code
+  in the background. New versions apply the next time you open Discord.
 
-## Storage layout
+If Discord crashes right when it opens, set `enabled` to `false` the same way
+(the Files app works even when Discord won't open), then tell me.
 
-All paths below are relative to `Documents/Prism`.
+## Updating
 
-- `config.json` — native loader config (read-only from JS)
-- `prism.js` — cached runtime bundle (read-only from JS)
+- **New Discord version:** dump the new IPA, run the same command again,
+  install the new `Discord-Prism.ipa`.
+- **New Prism version:** I'll send a new package; run the command again with
+  the IPA you already have. (With a `bundleURL` set, small updates arrive on
+  their own.)
 
-- `runtime.json` — `{ devServer?, safeMode? }`
-- `plugins.json` — `{ version: 1, plugins: [{ manifest, enabled, dev? }] }`
-- `plugins/<id>.js` — cached plugin code
-- `plugins/<id>/settings.json` — plugin settings
+## Reporting a bug
+
+Message me (or open an issue, if you have access to the repo) with:
+
+1. **What happened** and what you expected, and the steps to make it happen
+   again.
+2. **Versions:** Discord (Settings → scroll to the bottom), iOS, your iPhone
+   model, SideStore or AltStore, and the Prism package version (in its folder
+   name, for example `Prism-0.1.0`).
+3. **The patch script's output**, if the problem was while patching. Just copy
+   everything it printed.
+4. **Logs**, if you have a Mac: plug in your iPhone, open **Console.app**,
+   select your iPhone in the sidebar, click **Start**, type `Prism` in the
+   search box, reproduce the problem, then select all and copy. If you're on
+   Windows, describe what happened and when; that's fine too.
+
+Before sending logs, skim them: they can include server or channel names you'd
+rather not share. They never include your password or token, and I'll never
+ask for either.

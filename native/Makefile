@@ -2,6 +2,7 @@
 #
 #   make            build/Prism.dylib for iOS arm64
 #   make test       build and run the /fs and URL protocol tests on this Mac
+#   make package    build/Prism-<version>/ + .zip: what you send to friends
 #   make clean
 #
 # The dylib is unsigned; SideStore/AltStore sign it along with the app.
@@ -30,7 +31,7 @@ LIB_SRCS := src/PrismHook.m src/PrismFS.m src/PrismURLProtocol.m src/PrismBundle
 HEADERS  := $(wildcard src/*.h)
 JS_SRCS  := $(shell find ../src -name '*.ts') ../scripts/build.mjs ../scripts/embed.mjs ../package.json
 
-.PHONY: all test clean
+.PHONY: all test package clean
 
 all: $(DYLIB)
 
@@ -55,6 +56,17 @@ $(TEST_BIN): test/PrismTests.m src/PrismHook.m src/PrismFS.m src/PrismURLProtoco
 
 test: $(TEST_BIN)
 	./$(TEST_BIN)
+
+# Only the dylib, the patch script, a release runtime and the guide.
+# Never an IPA.
+PKG := $(BUILD)/Prism-$(VERSION)
+package: $(DYLIB)
+	rm -rf $(PKG) $(PKG).zip
+	mkdir -p $(PKG)
+	cd .. && $(NODE) scripts/build.mjs --minify
+	cp $(DYLIB) ../tools/prism-patch.py ../dist/prism.js ../README.md $(PKG)/
+	cd $(BUILD) && zip -qr Prism-$(VERSION).zip Prism-$(VERSION)
+	@echo "Packaged $(PKG).zip"
 
 clean:
 	rm -rf $(BUILD)
