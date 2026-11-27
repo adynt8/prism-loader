@@ -94,8 +94,10 @@ local network. That's only for people developing plugins, so you can tap
 Open Discord's settings (tap your avatar on the **You** tab, then the gear).
 There's a **Prism** section just below Account:
 
-- **Plugins.** Built-in cosmetic plugins you can switch on and off, each with
-  its own options:
+- **Plugins.** Tap **Browse plugins** to see what's available and install
+  with one tap; each shows who made it. Installed plugins get an on/off
+  switch, an options page and a Remove button, and update themselves when a
+  new version is published. The first three:
   - **Text Tint** gives uncoloured text an accent colour.
   - **Custom Font** swaps Discord's font for one built into iOS (code stays
     monospaced).
@@ -103,6 +105,8 @@ There's a **Prism** section just below Account:
 
   These change Discord's menus, settings and other React Native text. On
   iPhone, Discord draws chat messages natively, so those may not change.
+  Plugins are code running inside Discord, so only the ones I've reviewed
+  and added are listed.
 - **Themes.** Midnight (pure black), Nord, Catppuccin Mocha, Dracula and
   Rosé Pine. Themes apply while Discord's own Appearance is set to a dark
   theme. Restart Discord after picking one so every screen picks it up.
