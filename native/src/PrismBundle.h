@@ -1,0 +1,51 @@
+// Finds the Prism JS bundle to inject. Order:
+//
+//   1. config.json "devServerURL"  <url>/prism.js, 3 s timeout (development)
+//   2. Documents/Prism/prism.js    cache, refreshed in the background from
+//                                  config.json "bundleURL" for next launch
+//   3. Embedded copy               compiled into the dylib by the Makefile
+//
+// Resolution starts on a background queue as soon as the dylib loads, so by
+// the time React Native asks for its bundle the answer is usually ready.
+
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+typedef NS_ENUM(NSInteger, PrismBundleSource) {
+  PrismBundleSourceNone,
+  PrismBundleSourceDevServer,
+  PrismBundleSourceCache,
+  PrismBundleSourceEmbedded,
+};
+
+NSString *PrismBundleSourceName(PrismBundleSource source);
+
+@interface PrismConfig : NSObject
+/** Loaded once from Documents/Prism/config.json; a template is written if missing. */
++ (instancetype)shared;
+@property (nonatomic, readonly) BOOL enabled;
+@property (nonatomic, readonly, nullable) NSURL *devServerURL;
+@property (nonatomic, readonly, nullable) NSURL *bundleURL;
+@end
+
+@interface PrismBundle : NSObject
+@property (nonatomic, readonly) NSData *data;
+@property (nonatomic, readonly) PrismBundleSource source;
+/** Where it came from (dev server URL, cache file, or embedded). */
+@property (nonatomic, readonly, copy) NSString *origin;
+
+/** Starts resolving in the background. Call once, early. */
++ (void)beginResolving;
+/**
+ * Returns the resolved bundle, waiting briefly if resolution is still running
+ * (it can't take much longer than the dev server timeout). nil if there is
+ * no usable bundle at all.
+ */
++ (nullable PrismBundle *)resolvedBundle;
+@end
+
+/** Documents/Prism (not symlink-resolved). */
+NSString *PrismRootDirectory(void);
+
+NS_ASSUME_NONNULL_END
