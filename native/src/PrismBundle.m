@@ -17,6 +17,8 @@ NSString *PrismBundleSourceName(PrismBundleSource source) {
       return @"devServer";
     case PrismBundleSourceCache:
       return @"cache";
+    case PrismBundleSourceApp:
+      return @"app";
     case PrismBundleSourceEmbedded:
       return @"embedded";
     case PrismBundleSourceNone:
@@ -227,6 +229,13 @@ static PrismBundle *gResolved;
     return [[PrismBundle alloc] initWithData:cached source:PrismBundleSourceCache origin:cache];
   }
 
+  NSString *shipped = [[NSBundle mainBundle] pathForResource:@"prism" ofType:@"js" inDirectory:@"Prism"];
+  NSData *app = shipped ? [NSData dataWithContentsOfFile:shipped options:NSDataReadingMappedIfSafe error:nil] : nil;
+  if (app.length > 0) {
+    PrismLog(@"Using the bundle shipped in the app (%lu bytes)", (unsigned long)app.length);
+    return [[PrismBundle alloc] initWithData:app source:PrismBundleSourceApp origin:shipped];
+  }
+
   if (PrismEmbeddedBundleLength > 0) {
     NSData *embedded = [NSData dataWithBytesNoCopy:(void *)PrismEmbeddedBundle
                                             length:(NSUInteger)PrismEmbeddedBundleLength
@@ -235,7 +244,7 @@ static PrismBundle *gResolved;
     return [[PrismBundle alloc] initWithData:embedded source:PrismBundleSourceEmbedded origin:@"embedded"];
   }
 
-  PrismLog(@"No bundle available: no dev server, no cache and no embedded copy");
+  PrismLog(@"No bundle available: no dev server, cache, app copy or embedded copy");
   return nil;
 }
 
