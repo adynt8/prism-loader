@@ -107,9 +107,11 @@ There's a **Prism** section just below Account:
   iPhone, Discord draws chat messages natively, so those may not change.
   Plugins are code running inside Discord, so only the ones I've reviewed
   and added are listed.
-- **Themes.** Midnight (pure black), Nord, Catppuccin Mocha, Dracula and
-  Rosé Pine. Themes apply while Discord's own Appearance is set to a dark
-  theme. Restart Discord after picking one so every screen picks it up.
+- **Themes.** Pick from the list; each shows who made it. Midnight (pure
+  black), Nord, Catppuccin Mocha, Dracula and Rosé Pine come with Prism, and
+  more appear as they're added. Themes apply while Discord's own Appearance
+  is set to a dark theme. Restart Discord after picking one so every screen
+  picks it up.
 - **Experiments.** Shows Discord's internal Experiments screen. It's off by
   default and asks before turning on. Changing experiments can break things,
   and using unreleased features is against Discord's Terms of Service, so
