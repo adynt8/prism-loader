@@ -1,7 +1,9 @@
 # Pillar for Discord on desktop
 
 Themes, your own themes and backgrounds, plugins, and the Pillar account.
-Tested on Discord PTB for Mac; Linux should work but hasn't been tried.
+Works with Discord Stable, PTB and Canary, side by side; they share one Pillar
+folder, so your themes and plugins are the same in each. Tested on Discord PTB
+for Mac; Linux should work but hasn't been tried.
 
 ## Install
 
@@ -44,7 +46,7 @@ Everything is in the `Prism` folder next to Discord's own data folder
 
 | File | What it is |
 | --- | --- |
-| `prism.log` | This launch's log, loader and runtime |
+| `prism.log` | The log, from every Discord that has Pillar; each line says which (`[stable]`, `[ptb]`, `[canary]`) |
 | `repair.log` | Each time the line was put back after a Discord update |
 | `config.json` | `enabled`, `bundleURL`, `devServerURL` |
 | `prism-desktop.js` | The runtime saved from the last download |

@@ -15,7 +15,7 @@ const { app, ipcMain, session, shell } = electron;
 const crypto = require("crypto");
 const { readKeys, verify } = require("./verify");
 
-const LOADER_VERSION = "0.3.2";
+const LOADER_VERSION = "0.3.3";
 const DEFAULT_BUNDLE_URL = "https://raw.githubusercontent.com/adynt8/prism-builds/main/prism-desktop.js";
 const FETCH_TIMEOUT_MS = 3000;
 const MAX_DOWNLOAD = 5 * 1024 * 1024;
@@ -40,15 +40,25 @@ const KEYS = readKeys(path.join(__dirname, "signing-keys.txt"));
 
 // ---------------------------------------------------------------- log
 
+// Stable, PTB and Canary share this folder and this log, and can run at the
+// same time, so a launch adds to the log rather than wiping it (another
+// Discord may be writing to it). It is started afresh once it gets large.
+const MAX_LOG_KEEP = 2 * 1024 * 1024;
 try {
   fs.mkdirSync(DATA, { recursive: true });
-  fs.writeFileSync(LOG, "");
+  let size = 0;
+  try {
+    size = fs.statSync(LOG).size;
+  } catch (_) {
+    // No log yet.
+  }
+  if (size > MAX_LOG_KEEP) fs.renameSync(LOG, path.join(ROOT, "prism.old.log"));
 } catch (e) {
   console.error("[Prism] Could not prepare " + ROOT + ":", e);
 }
 
 function log(line) {
-  const text = "[Prism] " + line;
+  const text = "[Prism] [" + channel() + "] " + line;
   console.log(text);
   try {
     fs.appendFileSync(LOG, new Date().toISOString() + " " + text + "\n");

@@ -105,7 +105,7 @@ done
 if [ $found = 0 ]; then
   [ "$ACTION" = "repair" ] && exit 0
   echo "No Discord install found under $SUPPORT." >&2
-  echo "Open Discord once so it finishes setting itself up, quit it, and run this again." >&2
+  echo "Open Discord (Stable, PTB or Canary) once so it finishes setting itself up, quit it, and run this again." >&2
   exit 1
 fi
 
