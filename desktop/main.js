@@ -15,7 +15,7 @@ const { app, ipcMain, session, shell } = electron;
 const crypto = require("crypto");
 const { readKeys, verify } = require("./verify");
 
-const LOADER_VERSION = "0.3.0";
+const LOADER_VERSION = "0.3.1";
 const DEFAULT_BUNDLE_URL = "https://raw.githubusercontent.com/adynt8/prism-builds/main/prism-desktop.js";
 const FETCH_TIMEOUT_MS = 3000;
 const MAX_DOWNLOAD = 5 * 1024 * 1024;
@@ -248,7 +248,7 @@ const fileOps = {
 
 const BACKEND = "https://uixhvwzeouzxmeftwmdd.supabase.co";
 const BACKEND_KEY = "sb_publishable_NZWpk7JviUASobn9Q1ORVQ_BHFhaKDi"; // public by design
-const RETURN_PAGE = "https://adynt8.github.io/prism-site/signed-in.html";
+const RETURN_PAGE = "https://getpillar.dev/signed-in.html";
 const ACCOUNT = path.join(ROOT, "account.json");
 // What the page may ask the backend for: its own settings row, the theme
 // functions, and the public list of themes. Nothing else.
