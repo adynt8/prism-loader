@@ -5,26 +5,31 @@ Tested on Discord PTB for Mac; Linux should work but hasn't been tried.
 
 ## Install
 
-Quit Discord completely (Cmd+Q on a Mac), then in Terminal:
+In Terminal:
 
 ```bash
-git clone https://github.com/adynt8/prism-loader
-cd prism-loader/desktop
-./install.sh
+curl -fsSL https://getpillar.dev/mac.sh | bash
 ```
 
-Open Discord again. Pillar is at the bottom of Discord's settings sidebar, and
-a small button in the bottom right corner opens it too. Themes apply when
-Discord's appearance is dark.
+It quits Discord if it's open, installs Pillar, and opens Discord again.
+Pillar is at the bottom of Discord's settings sidebar.
 
-- `./install.sh status` shows where Pillar is installed.
-- `./install.sh uninstall` removes it.
-- Discord replaces the file Pillar hooks into when it updates itself. If the
-  button is gone after an update, run `./install.sh` again.
+- `curl -fsSL https://getpillar.dev/mac.sh | bash -s status` shows where Pillar is installed.
+- `curl -fsSL https://getpillar.dev/mac.sh | bash -s uninstall` removes it.
+
+`mac.sh` downloads the files below from a fixed commit of this repository and
+checks each one's fingerprint before running anything, so a change here alone
+can't change what it installs. From a copy of this repository,
+`desktop/install.sh` does the same job.
+
+Discord replaces the file Pillar hooks into when it updates itself. On a Mac,
+a small launch agent (`dev.getpillar.repair`) checks every ten minutes and puts
+the line back; it never downloads anything, and uninstall removes it. On Linux,
+run the installer again after an update.
 
 ## What it changes
 
-- Copies `main.js`, `preload.js`, `verify.js` and Pillar's public signing keys to `Prism/loader` in your user
+- Copies `main.js`, `preload.js`, `verify.js`, `install.sh` and Pillar's public signing keys to `Prism/loader` in your user
   Application Support folder (`~/.config` on Linux).
 - Adds one line to `discord_desktop_core/index.js`, a small loader file
   Discord keeps in your user folder. `Discord.app` is not modified.
@@ -40,6 +45,7 @@ Everything is in the `Prism` folder next to Discord's own data folder
 | File | What it is |
 | --- | --- |
 | `prism.log` | This launch's log, loader and runtime |
+| `repair.log` | Each time the line was put back after a Discord update |
 | `config.json` | `enabled`, `bundleURL`, `devServerURL` |
 | `prism-desktop.js` | The runtime saved from the last download |
 | `update-state.json` | The newest signed build accepted; older ones are refused |
