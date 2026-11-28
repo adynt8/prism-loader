@@ -46,10 +46,14 @@ found=0
 for name in discord discordptb discordcanary; do
   base="$SUPPORT/$name"
   [ -d "$base" ] || continue
-  for index in "$base"/*/modules/discord_desktop_core/index.js; do
+  # Older installs: <version>/modules/discord_desktop_core/index.js
+  # Newer installs: app-<version>/modules/discord_desktop_core-1/discord_desktop_core/index.js
+  for index in "$base"/*/modules/discord_desktop_core/index.js "$base"/*/modules/discord_desktop_core-*/discord_desktop_core/index.js; do
     [ -f "$index" ] || continue
     found=$((found + 1))
-    version="$(basename "$(dirname "$(dirname "$(dirname "$index")")")")"
+    version="${index#"$base"/}"
+    version="${version%%/*}"
+    version="${version#app-}"
     label="$name $version"
     if grep -qF "$MARK" "$index"; then has=1; else has=0; fi
     case "$ACTION" in
