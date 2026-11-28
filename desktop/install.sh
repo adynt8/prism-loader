@@ -139,7 +139,8 @@ case "$ACTION" in
   install)
     [ "$(uname -s)" = "Darwin" ] && start_agent
     echo
-    echo "Done. Quit Discord completely (Cmd+Q) and open it again."
+    # mac.sh quits and reopens Discord itself.
+    if [ -n "${PILLAR_REOPENS:-}" ]; then echo "Done."; else echo "Done. Quit Discord completely (Cmd+Q) and open it again."; fi
     echo "Pillar is at the bottom of Discord's settings sidebar."
     if [ "$(uname -s)" = "Darwin" ]; then
       echo "It puts itself back after Discord updates."
@@ -155,7 +156,7 @@ case "$ACTION" in
     fi
     rm -rf "$LOADER"
     echo
-    echo "Done. Quit Discord completely and open it again."
+    if [ -n "${PILLAR_REOPENS:-}" ]; then echo "Done."; else echo "Done. Quit Discord completely and open it again."; fi
     echo "Your Pillar settings are still in $PRISM; delete that folder to remove them too."
     ;;
 esac
