@@ -14,7 +14,7 @@ const path = require("path");
 const { app, ipcMain, session } = electron;
 const { readKeys, verify } = require("./verify");
 
-const LOADER_VERSION = "0.2.0";
+const LOADER_VERSION = "0.2.1";
 const DEFAULT_BUNDLE_URL = "https://raw.githubusercontent.com/adynt8/prism-builds/main/prism-desktop.js";
 const FETCH_TIMEOUT_MS = 3000;
 const MAX_DOWNLOAD = 5 * 1024 * 1024;

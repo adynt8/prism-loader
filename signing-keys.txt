@@ -8,3 +8,6 @@
 #
 # While this file has no keys, loaders accept unsigned builds and say so in
 # the log. Once it has one, every downloaded build must be signed.
+
+# Release key, made 2026-11-28 by the "Set up signing" workflow in adynt8/prism.
+049abd303d23163c0d91c14dfe6494897b6bba29fb27ce5eb8a8eaedf59b3b22808314da7bccc03de7fa91a022e653e4ec4237b07485923352fa1c640b312f1d18
