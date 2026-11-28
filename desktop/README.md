@@ -23,7 +23,7 @@ it opens the theme list. Themes apply when Discord's appearance is dark.
 
 ## What it changes
 
-- Copies `main.js` and `preload.js` to `Prism/loader` in your user
+- Copies `main.js`, `preload.js`, `verify.js` and Prism's public signing keys to `Prism/loader` in your user
   Application Support folder (`~/.config` on Linux).
 - Adds one line to `discord_desktop_core/index.js`, a small loader file
   Discord keeps in your user folder. `Discord.app` is not modified.
@@ -41,6 +41,7 @@ Everything is in the `Prism` folder next to Discord's own data folder
 | `prism.log` | This launch's log, loader and runtime |
 | `config.json` | `enabled`, `bundleURL`, `devServerURL` |
 | `prism-desktop.js` | The runtime saved from the last download |
+| `update-state.json` | The newest signed build accepted; older ones are refused |
 | `data/status.json` | What worked this launch |
 | `data/debug/` | Written by **Export diagnostics** in the Prism panel |
 

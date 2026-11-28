@@ -12,8 +12,9 @@ const fs = require("fs");
 const path = require("path");
 
 const { app, ipcMain, session } = electron;
+const { readKeys, verify } = require("./verify");
 
-const LOADER_VERSION = "0.1.1";
+const LOADER_VERSION = "0.2.0";
 const DEFAULT_BUNDLE_URL = "https://raw.githubusercontent.com/adynt8/prism-builds/main/prism-desktop.js";
 const FETCH_TIMEOUT_MS = 3000;
 const MAX_DOWNLOAD = 5 * 1024 * 1024;
@@ -26,6 +27,10 @@ const CONFIG = path.join(ROOT, "config.json");
 const CACHE = path.join(ROOT, "prism-desktop.js");
 const LOG = path.join(ROOT, "prism.log");
 const PRELOAD = path.join(__dirname, "preload.js");
+// The newest build accepted so far; an older one is refused even if signed.
+const STATE = path.join(ROOT, "update-state.json");
+// Prism's public signing keys, installed next to this file.
+const KEYS = readKeys(path.join(__dirname, "signing-keys.txt"));
 
 // ---------------------------------------------------------------- log
 
@@ -80,7 +85,7 @@ function channel() {
 
 // ---------------------------------------------------------------- the runtime bundle
 
-async function download(url) {
+async function download(url, smallest) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -91,11 +96,52 @@ async function download(url) {
     if (!res.ok) throw new Error("HTTP " + res.status);
     const text = await res.text();
     if (text.length > MAX_DOWNLOAD) throw new Error("too large");
-    if (text.length < 1024) throw new Error("only " + text.length + " bytes; not a Prism runtime");
+    if (text.length < (smallest === undefined ? 1024 : smallest)) throw new Error("only " + text.length + " bytes; not what was expected");
     return text;
   } finally {
     clearTimeout(timer);
   }
+}
+
+function lastSeq() {
+  try {
+    const seq = JSON.parse(fs.readFileSync(STATE, "utf8")).seq;
+    return Number.isSafeInteger(seq) && seq > 0 ? seq : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/**
+ * Downloads a runtime and checks its signature. Throws if it can't be
+ * trusted. `dev` marks the developer's own server, which may be unsigned
+ * when config.json says "allowUnsigned": true.
+ */
+async function downloadTrusted(url, dev) {
+  const code = await download(url);
+  if (!KEYS.length) {
+    log("No signing keys are installed, so this build's signature can't be checked");
+    return code;
+  }
+  if (dev && config.allowUnsigned === true) {
+    log("Running an UNSIGNED build from the dev server (allowUnsigned is on in config.json)");
+    return code;
+  }
+  let sigText;
+  try {
+    sigText = await download(url + ".sig", 20);
+  } catch (e) {
+    throw new Error("no signature could be fetched (" + e.message + ")");
+  }
+  const result = verify(code, sigText, "desktop", KEYS, lastSeq());
+  if (!result.ok) throw new Error("not accepted: " + result.why);
+  try {
+    fs.writeFileSync(STATE, JSON.stringify({ seq: result.seq }) + "\n");
+  } catch (_) {
+    // Without the record, an older signed build would be accepted next time; not fatal.
+  }
+  log("Signature good (build " + result.seq + ")");
+  return code;
 }
 
 /** First that works: dev server, the published build, the copy saved last time. */
@@ -103,14 +149,14 @@ async function loadBundle() {
   if (typeof config.devServerURL === "string" && /^https?:\/\//.test(config.devServerURL)) {
     const url = config.devServerURL.replace(/\/+$/, "") + "/prism-desktop.js";
     try {
-      return { code: await download(url), source: "dev server" };
+      return { code: await downloadTrusted(url, true), source: "dev server" };
     } catch (e) {
       log("Dev server " + url + " unavailable (" + e.message + ")");
     }
   }
   if (typeof config.bundleURL === "string" && /^https:\/\//.test(config.bundleURL)) {
     try {
-      const code = await download(config.bundleURL);
+      const code = await downloadTrusted(config.bundleURL, false);
       try {
         fs.writeFileSync(CACHE, code);
       } catch (e) {

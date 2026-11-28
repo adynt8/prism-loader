@@ -1,0 +1,10 @@
+# Public keys that Prism builds must be signed with, one per line.
+# Each is a P-256 public key as 130 hex characters (04, then X, then Y);
+# `node scripts/sign.mjs --public` in adynt8/prism prints one.
+#
+# Both loaders read this file: the iOS dylib has it compiled in, and the
+# desktop installer copies it next to the loader. More than one line is
+# allowed, so a new key can be introduced before an old one is retired.
+#
+# While this file has no keys, loaders accept unsigned builds and say so in
+# the log. Once it has one, every downloaded build must be signed.

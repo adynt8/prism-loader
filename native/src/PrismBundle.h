@@ -3,6 +3,10 @@
 //   1. config.json "devServerURL"  <url>/prism.js, 3 s timeout (development)
 //   2. Documents/Prism/prism.js    cache, refreshed in the background from
 //                                  config.json "bundleURL" for next launch
+//
+// Anything downloaded (1, and the refresh in 2) must come with a good
+// signature (see PrismVerify.h) once signing keys are compiled in; a build
+// that fails the check is skipped and the next source is used.
 //   3. <App>.app/Prism/prism.js    added by `prism-patch.py --embed-bundle`
 //   4. Embedded copy               compiled into the dylib by the Makefile
 //
@@ -29,6 +33,12 @@ NSString *PrismBundleSourceName(PrismBundleSource source);
 @property (nonatomic, readonly) BOOL enabled;
 @property (nonatomic, readonly, nullable) NSURL *devServerURL;
 @property (nonatomic, readonly, nullable) NSURL *bundleURL;
+/**
+ * "allowUnsigned": true lets the dev server (devServerURL) serve a build
+ * with no signature. For developing Prism; off unless set. bundleURL is
+ * always checked.
+ */
+@property (nonatomic, readonly) BOOL allowUnsigned;
 @end
 
 @interface PrismBundle : NSObject

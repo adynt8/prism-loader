@@ -38,6 +38,26 @@ embedded (for `--embed-bundle`) and `README.md`. The version comes from the
 `VERSION` file. **Never send a patched or decrypted IPA.** Each person patches
 the one they dumped from their own device.
 
+## Signed updates
+
+Both loaders only run a downloaded runtime that comes with a good signature
+(`<url>.sig`), made with a key listed in `signing-keys.txt`. The signature
+covers the platform, a sequence number and the file's SHA-256, so a build for
+the other platform, a changed file, or an older signed build is refused, and
+the loader falls back to the copy it already has.
+
+- Builds are signed by the release workflow in `adynt8/prism`, where the
+  private key is a repository secret. It is not in `prism-builds`: being able
+  to push there is not enough to ship code.
+- `signing-keys.txt` is compiled into the dylib and copied next to the
+  desktop loader. While it has no keys, loaders accept unsigned builds and
+  log that they can't check.
+- To add or replace a key, add its line here, release new loaders, and only
+  then start signing with it. Keep the old line until installs have updated.
+- For developing: `"allowUnsigned": true` in `config.json` lets the
+  `devServerURL` build run without a signature. `bundleURL` is always checked.
+- The newest build accepted is recorded in `update-state.json`.
+
 ## How the loader works
 
 `Prism.dylib` loads the runtime into React Native before Discord's bundle and

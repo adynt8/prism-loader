@@ -31,11 +31,11 @@ case "$ACTION" in
 esac
 
 if [ "$ACTION" = "install" ]; then
-  for f in main.js preload.js; do
+  for f in main.js preload.js verify.js ../signing-keys.txt; do
     [ -f "$HERE/$f" ] || { echo "Missing $HERE/$f. Run this from the desktop folder of prism-loader." >&2; exit 1; }
   done
   mkdir -p "$LOADER"
-  cp "$HERE/main.js" "$HERE/preload.js" "$LOADER/"
+  cp "$HERE/main.js" "$HERE/preload.js" "$HERE/verify.js" "$HERE/../signing-keys.txt" "$LOADER/"
 fi
 
 # The path goes inside a JavaScript string.

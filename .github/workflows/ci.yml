@@ -16,6 +16,8 @@ jobs:
           python3 tools/test_prism_patch.py
       - name: Desktop loader syntax
         run: node --check desktop/main.js && node --check desktop/preload.js && bash -n desktop/install.sh
+      - name: Desktop signature checks
+        run: node desktop/test-verify.js
 
   native:
     runs-on: macos-15
@@ -29,8 +31,8 @@ jobs:
         run: |
           file native/build/Prism.dylib
           otool -L native/build/Prism.dylib
-          # Foundation only: fail if anything beyond Foundation, libobjc and libSystem is linked.
-          extra=$(otool -L native/build/Prism.dylib | tail -n +2 | grep -v -E 'Prism.dylib|Foundation.framework|libobjc|libSystem|CoreFoundation.framework' || true)
+          # System frameworks only: fail if anything beyond Foundation, Security, libobjc and libSystem is linked.
+          extra=$(otool -L native/build/Prism.dylib | tail -n +2 | grep -v -E 'Prism.dylib|Foundation.framework|Security.framework|libobjc|libSystem|CoreFoundation.framework' || true)
           if [ -n "$extra" ]; then echo "Unexpected libraries:"; echo "$extra"; exit 1; fi
       - name: Host tests (router + URL protocol)
         run: make -C native test

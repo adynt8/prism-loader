@@ -8,6 +8,7 @@
 #import "PrismFS.h"
 #import "PrismLog.h"
 #import "PrismURLProtocol.h"
+#import "PrismVerify.h"
 
 static int gFailures = 0;
 static int gChecks = 0;
@@ -179,6 +180,47 @@ static void TestProtocol(void) {
         @"session DELETE");
 }
 
+// Update signatures, checked against fixtures made with a throwaway key
+// (see scripts/sign.mjs in adynt8/prism for the format).
+static void TestSignatures(void) {
+  NSString *key = @"04e129098ed17537d46103269980aefcbb9cbaf4361e028c63ffd74c69ae6d7e7da8eb6d106b567422104666808bddfbc0a86f56b0e2c85a9a629cdcbbaa64e183";
+  NSString *other = @"047506eff983e7e143d6b3e5301ead798002edffbeb6b9f50edbd9624ab4bf873a13844a4af7c85cac3602cccf917e99fa41b925f218c0aa92a7ebd32e28164316";
+  NSString *good = @"{\"v\":1,\"platform\":\"ios\",\"seq\":500,\"sha256\":\"124c0d85f00fa49ddb30457f1f064e654c9127996e3a3d708bc9aff4df9cc7f7\",\"sig\":\"MEUCIQCmlbaRXY0y0x7kBlL/+FErQ2vcTD58hzfrx/YlrYf5WwIgYI+xMSnG771RQwH/iyMKz5/N7Hka5+r8iDRrEkN704c=\"}";
+  NSString *forDesktop = @"{\"v\":1,\"platform\":\"desktop\",\"seq\":500,\"sha256\":\"124c0d85f00fa49ddb30457f1f064e654c9127996e3a3d708bc9aff4df9cc7f7\",\"sig\":\"MEQCIFqCm5oNxMlRfqRyYkykqjiy5PUKoERmINUZyrD8nujSAiA1uju2eKpGfqoIiTzCfK8bhFoNDXWBXjT00GZENwS2AA==\"}";
+  NSString *wrongKey = @"{\"v\":1,\"platform\":\"ios\",\"seq\":500,\"sha256\":\"124c0d85f00fa49ddb30457f1f064e654c9127996e3a3d708bc9aff4df9cc7f7\",\"sig\":\"MEUCIQDEA9DLKFpE6qpTexVh6BQHaBcpi3E4aYxJDD420ZN1eQIgVGS/kh0+pGD6IQlO4lWOpsfzk7HFF4N+YC6bTPBSfEk=\"}";
+  NSData *bundle = [@"prism test bundle\n" dataUsingEncoding:NSUTF8StringEncoding];
+  NSData * (^data)(NSString *) = ^NSData *(NSString *text) {
+    return [text dataUsingEncoding:NSUTF8StringEncoding];
+  };
+
+  Check(PrismSigningKeys().count == 0 || PrismSigningKeys().firstObject.length == 130, @"compiled-in keys are well formed");
+  PrismSetSigningKeysForTesting(@[ key ]);
+  long long seq = 0;
+  NSString *why = nil;
+  Check(PrismVerifyBundle(bundle, data(good), @"ios", 0, &seq, &why) && seq == 500, @"a signed build is accepted");
+  Check(PrismVerifyBundle(bundle, data(good), @"ios", 500, &seq, &why), @"the same build again is accepted");
+  Check(!PrismVerifyBundle(bundle, data(good), @"ios", 501, &seq, &why) && [why containsString:@"older than"],
+        @"an older build is refused");
+  NSData *changed = [@"prism test bundle\n// extra" dataUsingEncoding:NSUTF8StringEncoding];
+  Check(!PrismVerifyBundle(changed, data(good), @"ios", 0, &seq, &why) && [why containsString:@"doesn't match"],
+        @"a changed build is refused");
+  Check(!PrismVerifyBundle(bundle, data(forDesktop), @"ios", 0, &seq, &why) && [why containsString:@"signed for desktop"],
+        @"a build for another platform is refused");
+  Check(!PrismVerifyBundle(bundle, data(wrongKey), @"ios", 0, &seq, &why) && [why containsString:@"Prism key"],
+        @"a build signed with another key is refused");
+  NSString *bumped = [good stringByReplacingOccurrencesOfString:@"\"seq\":500" withString:@"\"seq\":9999"];
+  Check(![bumped isEqualToString:good] && !PrismVerifyBundle(bundle, data(bumped), @"ios", 0, &seq, &why),
+        @"the sequence number is covered by the signature");
+  for (NSString *junk in @[ @"", @"not json", @"{}", @"{\"v\":2}", @"[1]", @"{\"v\":1,\"platform\":\"ios\",\"seq\":1.5,\"sha256\":\"x\",\"sig\":\"x\"}" ]) {
+    Check(!PrismVerifyBundle(bundle, data(junk), @"ios", 0, &seq, &why), [@"junk signature refused: " stringByAppendingString:junk]);
+  }
+  PrismSetSigningKeysForTesting(@[ other, key ]);
+  Check(PrismVerifyBundle(bundle, data(good), @"ios", 0, &seq, &why), @"any of several keys is accepted");
+  PrismSetSigningKeysForTesting(@[]);
+  Check(!PrismVerifyBundle(bundle, data(good), @"ios", 0, &seq, &why), @"with no keys nothing verifies");
+  PrismSetSigningKeysForTesting(nil);
+}
+
 int main(void) {
   @autoreleasepool {
     NSString *root = [NSTemporaryDirectory() stringByAppendingPathComponent:
@@ -194,6 +236,7 @@ int main(void) {
 
     TestRouter(root);
     TestProtocol();
+    TestSignatures();
 
     NSString *logPath = [root stringByAppendingPathComponent:@"prism.log"];
     PrismLogSetFile(logPath);

@@ -89,7 +89,7 @@ static BOOL PrismIsProtected(NSArray<NSString *> *components) {
   if (components.count != 1) return NO;
   NSString *name = components[0].lowercaseString;
   return [name isEqualToString:@"config.json"] || [name isEqualToString:@"prism.js"] ||
-         [name isEqualToString:@"prism.log"];
+         [name isEqualToString:@"prism.log"] || [name isEqualToString:@"update-state.json"];
 }
 
 static NSString *PrismContentTypeFor(NSString *path) {
