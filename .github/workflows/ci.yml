@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  patcher:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patcher tests (clang + lld)
+        run: |
+          sudo apt-get install -y -q lld llvm >/dev/null
+          python3 tools/test_prism_patch.py
+
+  native:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcrun -sdk iphoneos clang --version && xcrun -sdk iphoneos --show-sdk-version
+      - name: Build dylib (warnings are errors)
+        run: make -C native
+      - name: Inspect dylib
+        run: |
+          file native/build/Prism.dylib
+          otool -L native/build/Prism.dylib
+          # Foundation only: fail if anything beyond Foundation, libobjc and libSystem is linked.
+          extra=$(otool -L native/build/Prism.dylib | tail -n +2 | grep -v -E 'Prism.dylib|Foundation.framework|libobjc|libSystem|CoreFoundation.framework' || true)
+          if [ -n "$extra" ]; then echo "Unexpected libraries:"; echo "$extra"; exit 1; fi
+      - name: Host tests (router + URL protocol)
+        run: make -C native test
+      - name: Patcher tests (Xcode toolchain)
+        run: python3 tools/test_prism_patch.py
+      - name: Package
+        run: make -C native package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prism-package
+          path: native/build/Prism-*.zip

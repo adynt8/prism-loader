@@ -1,9 +1,13 @@
-# Prism native loader. Needs Xcode (xcrun) and Node (for the embedded bundle).
+# Prism native loader. Needs Xcode (xcrun) and Python 3.
 #
 #   make            build/Prism.dylib for iOS arm64
 #   make test       build and run the /fs and URL protocol tests on this Mac
 #   make package    build/Prism-<version>/ + .zip: what you send to friends
 #   make clean
+#
+# The dylib carries a copy of the runtime (prism.js) as a last-resort fallback.
+# By default the current published build is downloaded; to embed a local one:
+#   make PRISM_JS=../../prism/dist/prism.js
 #
 # The dylib is unsigned; SideStore/AltStore sign it along with the app.
 
@@ -11,12 +15,14 @@ SDK      ?= iphoneos
 ARCHS    ?= arm64
 MIN_IOS  ?= 15.0
 MIN_MAC  ?= 12.0
-NODE     ?= node
+PYTHON   ?= python3
+PRISM_JS_URL ?= https://raw.githubusercontent.com/adynt8/prism-builds/main/prism.js
 
 BUILD    := build
 DYLIB    := $(BUILD)/Prism.dylib
 EMBEDDED := $(BUILD)/PrismEmbedded.h
-VERSION  := $(shell $(NODE) -p "require('../package.json').version" 2>/dev/null || echo dev)
+PRISM_JS ?= $(BUILD)/prism.js
+VERSION  := $(shell cat ../VERSION 2>/dev/null || echo dev)
 
 CC       := xcrun -sdk $(SDK) clang
 MAC_CC   := xcrun -sdk macosx clang
@@ -29,15 +35,18 @@ CFLAGS   := -fobjc-arc -Os -g $(WARNINGS) -I$(BUILD) -Isrc -DPRISM_VERSION='"$(V
 
 LIB_SRCS := src/PrismLog.m src/PrismHook.m src/PrismFS.m src/PrismURLProtocol.m src/PrismBundle.m src/PrismLoader.m
 HEADERS  := $(wildcard src/*.h)
-JS_SRCS  := $(shell find ../src -name '*.ts') ../scripts/build.mjs ../scripts/embed.mjs ../package.json
 
 .PHONY: all test package clean
 
 all: $(DYLIB)
 
-$(EMBEDDED): $(JS_SRCS)
+$(BUILD)/prism.js:
 	@mkdir -p $(BUILD)
-	$(NODE) ../scripts/embed.mjs $@
+	curl -fsSL --retry 3 -o $@ $(PRISM_JS_URL)
+
+$(EMBEDDED): $(PRISM_JS) ../tools/embed.py
+	@mkdir -p $(BUILD)
+	$(PYTHON) ../tools/embed.py $(PRISM_JS) $@
 
 $(DYLIB): $(LIB_SRCS) $(HEADERS) $(EMBEDDED)
 	@mkdir -p $(BUILD)
@@ -57,14 +66,14 @@ $(TEST_BIN): test/PrismTests.m src/PrismLog.m src/PrismHook.m src/PrismFS.m src/
 test: $(TEST_BIN)
 	./$(TEST_BIN)
 
-# Only the dylib, the patch script, a release runtime and the guide.
+# Only the dylib, the patch script, the runtime that was embedded and the guide.
 # Never an IPA.
 PKG := $(BUILD)/Prism-$(VERSION)
 package: $(DYLIB)
 	rm -rf $(PKG) $(PKG).zip
 	mkdir -p $(PKG)
-	cd .. && $(NODE) scripts/build.mjs --minify
-	cp $(DYLIB) ../tools/prism-patch.py ../dist/prism.js ../README.md $(PKG)/
+	cp $(DYLIB) ../tools/prism-patch.py ../README.md $(PKG)/
+	cp $(PRISM_JS) $(PKG)/prism.js
 	cd $(BUILD) && zip -qr Prism-$(VERSION).zip Prism-$(VERSION)
 	@echo "Packaged $(PKG).zip"
 
