@@ -121,7 +121,7 @@ Every Pillar line, native and JS, goes to two places:
   text marked public so Console doesn't show `<private>`.
 
 Native lines start with `[Prism]` and JS lines with `[Prism:<scope>]`, so one
-search for `Pillar` catches both. `status.json` in the same folder is a
+search for `Prism` catches both. `status.json` in the same folder is a
 snapshot of what worked this launch: theme engine, experiments hook,
 settings injection (`waiting` → `config-patched` → `section-added`), running
 built-ins, plugin count.
@@ -131,7 +131,7 @@ In Console.app:
 1. Connect the iPhone by USB, unlock it, and tap Trust if asked. If Console
    shows nothing at all for the device, open Xcode → Window → Devices and
    Simulators once to pair it.
-2. Pick the iPhone under Devices, click **Start**, search `Pillar`.
+2. Pick the iPhone under Devices, click **Start**, search `Prism`.
 3. Force-quit and reopen Discord; Console only shows lines from after Start.
 
 Without a Mac, `idevicesyslog | grep Pillar` (libimobiledevice) does the same.

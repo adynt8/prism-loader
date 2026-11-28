@@ -18,7 +18,7 @@ This guide is for the iPhone app. For Discord on a computer, see
 
 Pillar **does**:
 - Change how Discord looks, through small plugins (for example, tinting text).
-- Keep its files in a `Pillar` folder you can see in the Files app.
+- Keep its files in a `Prism` folder you can see in the Files app.
 
 Pillar **never**:
 - Reads, stores or sends your Discord login or token. You sign in to Discord

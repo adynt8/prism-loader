@@ -1,7 +1,7 @@
 # Pillar for Discord on desktop
 
-Early version: themes only. macOS and Linux; tested so far against a stand-in
-Electron app, not yet confirmed on a real Discord install.
+Themes, your own themes and backgrounds, plugins, and the Pillar account.
+Tested on Discord PTB for Mac; Linux should work but hasn't been tried.
 
 ## Install
 
@@ -13,8 +13,9 @@ cd prism-loader/desktop
 ./install.sh
 ```
 
-Open Discord again. There's a small Pillar button in the bottom right corner;
-it opens the theme list. Themes apply when Discord's appearance is dark.
+Open Discord again. Pillar is at the bottom of Discord's settings sidebar, and
+a small button in the bottom right corner opens it too. Themes apply when
+Discord's appearance is dark.
 
 - `./install.sh status` shows where Pillar is installed.
 - `./install.sh uninstall` removes it.
@@ -33,7 +34,7 @@ nothing in it reads your token or acts as you.
 
 ## If something's wrong
 
-Everything is in the `Pillar` folder next to Discord's own data folder
+Everything is in the `Prism` folder next to Discord's own data folder
 (`~/Library/Application Support/Prism` on a Mac):
 
 | File | What it is |
