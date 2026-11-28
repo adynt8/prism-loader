@@ -1,0 +1,147 @@
+name: Windows
+
+# Tests the Windows installer on a real Windows machine: first against
+# stand-in Discord folders, then against the real Discord apps (Stable, PTB
+# and Canary), installed fresh, started, and checked through Pillar's log.
+
+on:
+  push:
+    paths: ["desktop/**", "signing-keys.txt", ".github/workflows/windows.yml"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install, repair after an update, uninstall (stand-in folders)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Check($ok, $what) { if (-not $ok) { throw "FAILED: $what" } else { Write-Host "ok - $what" } }
+          $core = "modules\discord_desktop_core-1\discord_desktop_core"
+          $original = "module.exports = require('./core.asar');`r`n"
+          $made = @()
+          foreach ($d in @("Discord\app-1.0.9200", "DiscordPTB\app-1.0.1150", "DiscordCanary\app-1.0.700")) {
+            $dir = Join-Path $env:LOCALAPPDATA "$d\$core"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            [IO.File]::WriteAllText("$dir\index.js", $original)
+            $made += "$dir\index.js"
+          }
+          $old = Join-Path $env:APPDATA "discord\0.0.309\modules\discord_desktop_core"
+          New-Item -ItemType Directory -Force -Path $old | Out-Null
+          [IO.File]::WriteAllText("$old\index.js", $original)
+          $made += "$old\index.js"
+
+          $out = & powershell -NoProfile -ExecutionPolicy Bypass -File desktop\install.ps1 install | Out-String
+          Write-Host $out
+          Check (($out -split "Pillar added").Count -eq 5) "all four Discords found, both layouts"
+          foreach ($f in $made) {
+            $bytes = [IO.File]::ReadAllBytes($f)
+            Check ($bytes[0] -ne 0xEF) "no byte-order mark in $f"
+            $text = [IO.File]::ReadAllText($f)
+            Check ($text.StartsWith('try{require("')) "the line comes first in $f"
+            Check ($text.Contains("require('./core.asar')")) "Discord's own line is kept in $f"
+            Check (($text -split "prism-loader").Count -eq 2) "the line is there once in $f"
+          }
+          $loader = Join-Path $env:APPDATA "Prism\loader"
+          foreach ($n in @("main.js", "preload.js", "verify.js", "signing-keys.txt", "install.ps1")) { Check (Test-Path "$loader\$n") "$n copied" }
+          $line = ([IO.File]::ReadAllText($made[0]) -split "`n")[0]
+          $path = [regex]::Match($line, 'require\("(.*?)"\)').Groups[1].Value.Replace("\\", "\")
+          Check ($path -eq "$loader\main.js") "the line points at the copied loader"
+          node -e "require(process.argv[1].replace(/main\.js$/, 'verify.js')); console.log('loader path loads in node')" "$path"
+          $task = Get-ScheduledTask -TaskName "Pillar repair"
+          Check ($task -ne $null) "repair task added"
+          Check ($task.Actions[0].Execute -eq "conhost.exe" -and $task.Actions[0].Arguments.Contains("--headless")) "repair task runs without a window"
+
+          # Installing twice leaves one line.
+          & powershell -NoProfile -ExecutionPolicy Bypass -File desktop\install.ps1 install | Out-Null
+          Check (([IO.File]::ReadAllText($made[0]) -split "prism-loader").Count -eq 2) "installing again doesn't add a second line"
+
+          # Discord updates: a new app folder without the line. The scheduled task's own command puts it back.
+          $new = Join-Path $env:LOCALAPPDATA "Discord\app-1.0.9201\$core"
+          New-Item -ItemType Directory -Force -Path $new | Out-Null
+          [IO.File]::WriteAllText("$new\index.js", $original)
+          Start-ScheduledTask -TaskName "Pillar repair"
+          for ($i = 0; $i -lt 30 -and -not ([IO.File]::ReadAllText("$new\index.js").Contains("prism-loader")); $i++) { Start-Sleep -Seconds 1 }
+          Check ([IO.File]::ReadAllText("$new\index.js").Contains("prism-loader")) "the repair task put the line back after an update"
+          Check ((Get-Content (Join-Path $env:APPDATA "Prism\repair.log") -Raw).Contains("Discord 1.0.9201")) "and noted it in repair.log"
+
+          $status = & powershell -NoProfile -ExecutionPolicy Bypass -File desktop\install.ps1 status | Out-String
+          Write-Host $status
+          Check (($status -split "Pillar installed").Count -eq 6) "status lists all five as installed"
+
+          $out = & powershell -NoProfile -ExecutionPolicy Bypass -File "$loader\install.ps1" uninstall | Out-String
+          Write-Host $out
+          foreach ($f in ($made + "$new\index.js")) { Check ([IO.File]::ReadAllText($f) -eq $original) "back to exactly Discord's own file: $f" }
+          Check (-not (Test-Path $loader)) "loader folder removed"
+          Check ((Get-ScheduledTask -TaskName "Pillar repair" -ErrorAction SilentlyContinue) -eq $null) "repair task removed"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File desktop\install.ps1 repair
+          Check ($LASTEXITCODE -eq 0) "repair after uninstall does nothing, quietly"
+
+  real-discord:
+    needs: installer
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { channel: stable, dir: Discord, exe: Discord }
+          - { channel: ptb, dir: DiscordPTB, exe: DiscordPTB }
+          - { channel: canary, dir: DiscordCanary, exe: DiscordCanary }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install Discord ${{ matrix.channel }} and let it set itself up
+        shell: powershell
+        timeout-minutes: 12
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $url = "https://discord.com/api/downloads/distributions/app/installers/latest?channel=${{ matrix.channel }}&platform=win&arch=x64"
+          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$env:RUNNER_TEMP\DiscordSetup.exe"
+          Start-Process -FilePath "$env:RUNNER_TEMP\DiscordSetup.exe" -ArgumentList "--silent"
+          $root = Join-Path $env:LOCALAPPDATA "${{ matrix.dir }}"
+          $found = $null
+          for ($i = 0; $i -lt 120 -and -not $found; $i++) {
+            Start-Sleep -Seconds 5
+            $found = Get-ChildItem -Path $root -Recurse -Filter index.js -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like "*\discord_desktop_core\index.js" } | Select-Object -First 1
+          }
+          if (-not $found) {
+            Get-ChildItem -Path $root -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 60 | ForEach-Object { Write-Host $_.FullName }
+            throw "Discord didn't finish setting itself up"
+          }
+          Write-Host "Discord's loader file: $($found.FullName)"
+          Start-Sleep -Seconds 10
+          Stop-Process -Name "${{ matrix.exe }}" -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+      - name: Install Pillar
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\install.ps1 install
+      - name: Start Discord and check Pillar loads
+        shell: powershell
+        timeout-minutes: 6
+        run: |
+          $ErrorActionPreference = "Stop"
+          $log = Join-Path $env:APPDATA "Prism\prism.log"
+          Start-Process -FilePath (Join-Path $env:LOCALAPPDATA "${{ matrix.dir }}\Update.exe") -ArgumentList "--processStart", "${{ matrix.exe }}.exe"
+          $text = ""
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 5
+            if (Test-Path $log) { $text = Get-Content $log -Raw }
+            if ($text -match "Handing the runtime") { break }
+          }
+          Write-Host "---- prism.log ----"
+          Write-Host $text
+          Stop-Process -Name "${{ matrix.exe }}" -Force -ErrorAction SilentlyContinue
+          if ($text -notmatch "Loader [0-9.]+ starting") { throw "The loader didn't start inside Discord" }
+          if ($text -notmatch "Signature good") { throw "The Pillar runtime wasn't downloaded and checked" }
+          if ($text -notmatch "Handing the runtime") { throw "Discord's window didn't receive Pillar" }
+          Write-Host "Pillar loaded inside real Discord ${{ matrix.channel }}"
