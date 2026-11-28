@@ -104,7 +104,9 @@ How it works:
 }
 ```
 
-`enabled: false` turns Prism off without reinstalling. `bundleURL` must be
+`enabled: false` turns Prism off without reinstalling. With no `bundleURL`,
+updates come from Prism's published builds; `"updates": false` turns
+updating off. `bundleURL` must be
 https; `devServerURL` may be plain http, which needs the app to allow it under
 App Transport Security (the loader logs when ATS blocks it).
 

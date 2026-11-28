@@ -9,6 +9,8 @@
 
 static const NSTimeInterval kDevServerTimeout = 3.0;
 static const NSTimeInterval kRefreshTimeout = 60.0;
+/** Where signed Prism builds are published. Used unless config.json names another address. */
+static NSString *const kDefaultBundleURL = @"https://raw.githubusercontent.com/adynt8/prism-builds/main/prism.js";
 /** Bundles bigger than this are rejected as almost certainly not ours. */
 static const NSUInteger kMaxBundleSize = 32 * 1024 * 1024;
 
@@ -73,6 +75,8 @@ static NSURL *PrismParseURL(id value, NSString *key, BOOL allowHTTP) {
 - (instancetype)initFromDisk {
   if (!(self = [super init])) return nil;
   _enabled = YES;
+  // Updates come from the published builds unless config.json says otherwise.
+  _bundleURL = [NSURL URLWithString:kDefaultBundleURL];
 
   NSString *path = [PrismRootDirectory() stringByAppendingPathComponent:@"config.json"];
   NSFileManager *fm = [NSFileManager defaultManager];
@@ -96,7 +100,10 @@ static NSURL *PrismParseURL(id value, NSString *key, BOOL allowHTTP) {
   // The dev server is plain http on the LAN; the release bundle must be https.
   if ([dict[@"allowUnsigned"] isKindOfClass:[NSNumber class]]) _allowUnsigned = [dict[@"allowUnsigned"] boolValue];
   _devServerURL = PrismParseURL(dict[@"devServerURL"], @"devServerURL", YES);
-  _bundleURL = PrismParseURL(dict[@"bundleURL"], @"bundleURL", NO);
+  // An empty bundleURL means "the usual place"; "updates": false turns updating off.
+  NSURL *custom = PrismParseURL(dict[@"bundleURL"], @"bundleURL", NO);
+  if (custom) _bundleURL = custom;
+  if ([dict[@"updates"] isKindOfClass:[NSNumber class]] && ![dict[@"updates"] boolValue]) _bundleURL = nil;
   return self;
 }
 

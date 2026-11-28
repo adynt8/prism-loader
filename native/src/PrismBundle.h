@@ -32,6 +32,7 @@ NSString *PrismBundleSourceName(PrismBundleSource source);
 + (instancetype)shared;
 @property (nonatomic, readonly) BOOL enabled;
 @property (nonatomic, readonly, nullable) NSURL *devServerURL;
+/** Where updates come from. Prism's published builds unless config.json sets "bundleURL"; nil if "updates" is false. */
 @property (nonatomic, readonly, nullable) NSURL *bundleURL;
 /**
  * "allowUnsigned": true lets the dev server (devServerURL) serve a build
