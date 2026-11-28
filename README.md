@@ -4,6 +4,11 @@ Prism is a small mod for the Discord iPhone app that adds **cosmetic changes
 only**: themes, colors, and tweaks to how things look. You install it yourself,
 on your own phone, on a copy of Discord you patch yourself.
 
+**The quickest way to install** is the install page on the Prism site
+(`install.html` in `adynt8/prism-site`): it adds Prism to your own IPA in
+your browser, on the iPhone itself, with nothing to download or run. The
+rest of this guide is for doing the same with the script on a computer.
+
 Working on Prism itself? See [DEVELOPING.md](DEVELOPING.md).
 
 This guide is for the iPhone app. For Discord on a computer, see
