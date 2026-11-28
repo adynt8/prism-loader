@@ -5,11 +5,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   patcher:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Patcher tests (clang + lld)
         run: |
           sudo apt-get install -y -q lld llvm >/dev/null
@@ -24,7 +27,7 @@ jobs:
     permissions:
       contents: write # to publish the built dylib to the dist branch
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Toolchain
         run: xcrun -sdk iphoneos clang --version && xcrun -sdk iphoneos --show-sdk-version
       - name: Build dylib (warnings are errors)
@@ -42,7 +45,7 @@ jobs:
         run: python3 tools/test_prism_patch.py
       - name: Package
         run: make -C native package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Prism-package
           path: native/build/Prism-*.zip
@@ -59,6 +62,13 @@ jobs:
           mkdir -p "$out"
           cp native/build/Prism.dylib "$out/Prism.dylib"
           version="$(cat VERSION)"
+          # One build per version. The install page pins the fingerprint of the
+          # build it hands out, so the published file must not change under it.
+          published="$(curl -fsS "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/dist/info.json?t=$(date +%s)" | sed -n 's/.*"version": "\([^"]*\)".*/\1/p' || true)"
+          if [ "$published" = "$version" ]; then
+            echo "Version $version is already published; bump VERSION to publish a new build."
+            exit 0
+          fi
           sha="$(shasum -a 256 "$out/Prism.dylib" | cut -d' ' -f1)"
           size="$(wc -c < "$out/Prism.dylib" | tr -d ' ')"
           printf '{ "version": "%s", "commit": "%s", "sha256": "%s", "size": %s }\n' "$version" "$GITHUB_SHA" "$sha" "$size" > "$out/info.json"

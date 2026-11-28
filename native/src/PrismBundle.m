@@ -200,13 +200,15 @@ static void PrismSaveSeq(long long seq) {
 static NSData *PrismFetchTrusted(NSURL *url, NSTimeInterval timeout, BOOL dev, NSString **failure) {
   NSData *data = PrismFetchSync(url, timeout, failure);
   if (!data) return nil;
-  if (PrismSigningKeys().count == 0) {
-    PrismLog(@"This loader was built without signing keys, so the build's signature can't be checked");
-    return data;
-  }
   if (dev && [PrismConfig shared].allowUnsigned) {
     PrismLog(@"Running an UNSIGNED build from the dev server (allowUnsigned is on in config.json)");
     return data;
+  }
+  // No keys means nothing can be checked, so nothing downloaded is run. (It
+  // used to be run unchecked.) The copy built into the loader still is.
+  if (PrismSigningKeys().count == 0) {
+    if (failure) *failure = @"this loader was built without signing keys, so the build can't be checked";
+    return nil;
   }
   NSString *address = url.absoluteString;
   NSURL *signatureURL = address ? [NSURL URLWithString:[address stringByAppendingString:@".sig"]] : nil;

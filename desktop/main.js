@@ -14,10 +14,15 @@ const path = require("path");
 const { app, ipcMain, session } = electron;
 const { readKeys, verify } = require("./verify");
 
-const LOADER_VERSION = "0.2.1";
+const LOADER_VERSION = "0.2.2";
 const DEFAULT_BUNDLE_URL = "https://raw.githubusercontent.com/adynt8/prism-builds/main/prism-desktop.js";
 const FETCH_TIMEOUT_MS = 3000;
 const MAX_DOWNLOAD = 5 * 1024 * 1024;
+const MAX_LOG = 8 * 1024 * 1024;
+// The only places the runtime fetches from: Prism's published files. Any
+// script on Discord's page can reach this bridge, so it is not a general
+// way to fetch addresses from outside the browser's own rules.
+const FETCH_ALLOWED = /^https:\/\/raw\.githubusercontent\.com\/adynt8\/prism-(?:builds|store)\/[A-Za-z0-9._~\/-]+(?:\?[A-Za-z0-9=&._-]*)?$/;
 
 // <Application Support>/Prism: config.json, the cached runtime and the log
 // belong to the loader; data/ is what the runtime may read and write.
@@ -119,14 +124,13 @@ function lastSeq() {
  */
 async function downloadTrusted(url, dev) {
   const code = await download(url);
-  if (!KEYS.length) {
-    log("No signing keys are installed, so this build's signature can't be checked");
-    return code;
-  }
   if (dev && config.allowUnsigned === true) {
     log("Running an UNSIGNED build from the dev server (allowUnsigned is on in config.json)");
     return code;
   }
+  // No keys means nothing can be checked, so nothing is run. (It used to run
+  // the build unchecked.) Run desktop/install.sh again to put the keys back.
+  if (!KEYS.length) throw new Error("no signing keys are installed next to the loader, so the build can't be checked");
   let sigText;
   try {
     sigText = await download(url + ".sig", 20);
@@ -170,6 +174,7 @@ async function loadBundle() {
     log("bundleURL must be https; ignoring it");
   }
   try {
+    if (!KEYS.length && config.allowUnsigned !== true) throw new Error("no keys");
     return { code: fs.readFileSync(CACHE, "utf8"), source: "cache" };
   } catch (_) {
     return { code: "", source: "none" };
@@ -294,10 +299,12 @@ function start() {
     return fileOps[op](p, data);
   });
 
+  let logged = 0;
   ipcMain.on("prism:log", (event, lines) => {
     if (!allowed(event) || !Array.isArray(lines)) return;
     lines.slice(0, 200).forEach((line) => {
-      if (typeof line === "string") {
+      // A page can't fill the disk through the log.
+      if (typeof line === "string" && (logged += line.length + 30) < MAX_LOG) {
         try {
           fs.appendFileSync(LOG, new Date().toISOString() + " " + line.slice(0, 2000) + "\n");
         } catch (_) {
@@ -310,11 +317,13 @@ function start() {
   // Plain https GETs for the store, made here so they carry nothing of Discord's.
   ipcMain.handle("prism:fetch", async (event, url) => {
     if (!allowed(event)) throw new Error("not allowed");
-    if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("only https addresses can be fetched");
+    if (typeof url !== "string" || url.length > 600 || !FETCH_ALLOWED.test(url) || url.includes("..")) {
+      throw new Error("Prism only fetches its own published files");
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const res = await fetch(url, { signal: controller.signal, credentials: "omit", cache: "no-store" });
+      const res = await fetch(url, { signal: controller.signal, credentials: "omit", cache: "no-store", redirect: "error" });
       const text = await res.text();
       if (text.length > MAX_DOWNLOAD) throw new Error("response too large");
       return { ok: res.ok, status: res.status, text };
