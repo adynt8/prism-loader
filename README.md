@@ -6,6 +6,9 @@ on your own phone, on a copy of Discord you patch yourself.
 
 Working on Prism itself? See [DEVELOPING.md](DEVELOPING.md).
 
+This guide is for the iPhone app. For Discord on a computer, see
+[desktop/README.md](desktop/README.md) (early version, themes only).
+
 ## What Prism does and doesn't do
 
 Prism **does**:

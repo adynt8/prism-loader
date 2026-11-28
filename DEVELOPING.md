@@ -6,6 +6,8 @@ This repository is the part of Prism that gets Prism into the app:
   React Native before Discord's own code.
 - `tools/prism-patch.py` is the script people run on their own decrypted IPA
   to add the dylib.
+- `desktop/` is the loader for Discord on a computer: an installer and two
+  small Electron scripts. See [desktop/README.md](desktop/README.md).
 
 The runtime itself (`prism.js`) is built in `adynt8/prism` and published to
 `adynt8/prism-builds`. Plugins and themes are in `adynt8/prism-store`; the
