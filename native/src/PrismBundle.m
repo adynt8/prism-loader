@@ -201,7 +201,8 @@ static NSData *PrismFetchTrusted(NSURL *url, NSTimeInterval timeout, BOOL dev, N
     PrismLog(@"Running an UNSIGNED build from the dev server (allowUnsigned is on in config.json)");
     return data;
   }
-  NSURL *signatureURL = [NSURL URLWithString:[url.absoluteString stringByAppendingString:@".sig"]];
+  NSString *address = url.absoluteString;
+  NSURL *signatureURL = address ? [NSURL URLWithString:[address stringByAppendingString:@".sig"]] : nil;
   NSString *fetchFailure = nil;
   NSData *signature = signatureURL ? PrismFetchSync(signatureURL, timeout, &fetchFailure) : nil;
   if (!signature) {
