@@ -1,4 +1,4 @@
-# Pillar for Discord on desktop
+# Pillar for Discord on desktop (Mac, Windows, Linux)
 
 Themes, your own themes and backgrounds, plugins, and the Pillar account.
 Works with Discord Stable, PTB and Canary, side by side; they share one Pillar
@@ -19,8 +19,22 @@ Pillar is at the bottom of Discord's settings sidebar.
 - `curl -fsSL https://getpillar.dev/mac.sh | bash -s status` shows where Pillar is installed.
 - `curl -fsSL https://getpillar.dev/mac.sh | bash -s uninstall` removes it.
 
-`mac.sh` downloads the files below from a fixed commit of this repository and
-checks each one's fingerprint before running anything, so a change here alone
+On Windows, in PowerShell:
+
+```powershell
+irm https://getpillar.dev/win.ps1 | iex
+```
+
+It closes Discord if it's open, installs Pillar, and opens Discord again. To
+remove it: `powershell -ExecutionPolicy Bypass -File "$env:APPDATA\Prism\loader\install.ps1" uninstall`.
+A scheduled task, "Pillar repair", puts the line back after Discord updates
+(at sign-in and every fifteen minutes, with no window); it downloads nothing,
+needs no administrator rights, and uninstall removes it. Windows support is
+early: it's tested on Windows by the `Windows` workflow, including the real
+Discord apps, but not yet by a person.
+
+`mac.sh` and `win.ps1` download the files below from a fixed commit of this repository and
+check each one's fingerprint before running anything, so a change here alone
 can't change what it installs. From a copy of this repository,
 `desktop/install.sh` does the same job.
 
