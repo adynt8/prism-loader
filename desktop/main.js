@@ -11,10 +11,11 @@ const electron = require("electron");
 const fs = require("fs");
 const path = require("path");
 
-const { app, ipcMain, session } = electron;
+const { app, ipcMain, session, shell } = electron;
+const crypto = require("crypto");
 const { readKeys, verify } = require("./verify");
 
-const LOADER_VERSION = "0.2.2";
+const LOADER_VERSION = "0.3.0";
 const DEFAULT_BUNDLE_URL = "https://raw.githubusercontent.com/adynt8/prism-builds/main/prism-desktop.js";
 const FETCH_TIMEOUT_MS = 3000;
 const MAX_DOWNLOAD = 5 * 1024 * 1024;
@@ -238,6 +239,191 @@ const fileOps = {
   },
 };
 
+// ---------------------------------------------------------------- the Prism account
+//
+// Signing in, and every request to the account backend, happens here in the
+// main process. The page asks for things by name ("save my settings") and
+// never holds the sign-in itself: it is kept in a file outside the folder the
+// page can read, and attached to requests here.
+
+const BACKEND = "https://uixhvwzeouzxmeftwmdd.supabase.co";
+const BACKEND_KEY = "sb_publishable_NZWpk7JviUASobn9Q1ORVQ_BHFhaKDi"; // public by design
+const RETURN_PAGE = "https://adynt8.github.io/prism-site/signed-in.html";
+const ACCOUNT = path.join(ROOT, "account.json");
+// What the page may ask the backend for: its own settings row, the theme
+// functions, and the public list of themes. Nothing else.
+const BACKEND_PATHS = /^\/rest\/v1\/(?:prism_settings|theme_submissions|rpc\/(?:submit_theme|my_themes|withdraw_theme|review_queue|review_theme|prism_is_admin))(?:\?[A-Za-z0-9_.,=&()*:%-]{0,300})?$/;
+
+let account = { session: null, verifier: null };
+try {
+  const saved = JSON.parse(fs.readFileSync(ACCOUNT, "utf8"));
+  if (saved && typeof saved === "object") account = { session: saved.session || null, verifier: saved.verifier || null };
+} catch (_) {
+  // Not signed in.
+}
+
+function saveAccount() {
+  try {
+    fs.writeFileSync(ACCOUNT, JSON.stringify(account), { mode: 0o600 });
+  } catch (e) {
+    log("Could not save the account (" + e.message + ")");
+  }
+}
+
+async function backend(pathname, init) {
+  const headers = { apikey: BACKEND_KEY, "Content-Type": "application/json" };
+  if (init.token) headers.Authorization = "Bearer " + init.token;
+  if (init.prefer) headers.Prefer = init.prefer;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(BACKEND + pathname, {
+      method: init.method || "GET",
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: controller.signal,
+      redirect: "error",
+      cache: "no-store",
+    });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch (_) {
+      // Not JSON; the status says enough.
+    }
+    return { ok: res.ok, status: res.status, json };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function adopt(reply) {
+  const j = reply && reply.json;
+  if (!reply.ok || !j || typeof j.access_token !== "string" || typeof j.refresh_token !== "string") {
+    throw new Error((j && (j.error_description || j.msg || j.message)) || "Sign-in was not accepted (HTTP " + reply.status + ")");
+  }
+  const meta = (j.user && j.user.user_metadata) || {};
+  const name = String((meta.custom_claims && meta.custom_claims.global_name) || meta.full_name || meta.name || "Signed in").slice(0, 60);
+  return {
+    access: j.access_token,
+    refresh: j.refresh_token,
+    expiresAt: Date.now() + (Number(j.expires_in) || 3600) * 1000,
+    name: account.session && !j.user ? account.session.name : name,
+    userId: j.user && typeof j.user.id === "string" ? j.user.id : account.session ? account.session.userId : "",
+  };
+}
+
+let renewing = null;
+/** A token that is good for at least another minute. One renewal at a time. */
+function accountToken() {
+  if (!account.session) return Promise.reject(new Error("Sign in first"));
+  if (account.session.expiresAt - Date.now() > 60000) return Promise.resolve(account.session.access);
+  if (!renewing) {
+    renewing = backend("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: account.session.refresh } })
+      .then((reply) => {
+        if (reply.status === 400 || reply.status === 401) {
+          account.session = null;
+          saveAccount();
+          throw new Error("Your sign-in ran out. Sign in again.");
+        }
+        account.session = adopt(reply);
+        saveAccount();
+        return account.session.access;
+      })
+      .finally(() => {
+        renewing = null;
+      });
+  }
+  return renewing;
+}
+
+const accountOps = {
+  status() {
+    return { signedIn: !!account.session, name: account.session ? account.session.name : "", pending: !!account.verifier };
+  },
+  async begin() {
+    account.verifier = crypto.randomBytes(48).toString("base64url");
+    saveAccount();
+    const challenge = crypto.createHash("sha256").update(account.verifier).digest("base64url");
+    await shell.openExternal(
+      BACKEND + "/auth/v1/authorize?provider=discord&redirect_to=" + encodeURIComponent(RETURN_PAGE) + "&code_challenge=" + challenge + "&code_challenge_method=s256",
+    );
+    return accountOps.status();
+  },
+  async finish(code) {
+    const clean = String(code || "").trim();
+    if (!/^[A-Za-z0-9-]{8,200}$/.test(clean)) throw new Error("That doesn't look like the code from the sign-in page");
+    if (!account.verifier) throw new Error("Start signing in again");
+    account.session = adopt(await backend("/auth/v1/token?grant_type=pkce", { method: "POST", body: { auth_code: clean, code_verifier: account.verifier } }));
+    account.verifier = null;
+    saveAccount();
+    return accountOps.status();
+  },
+  cancel() {
+    account.verifier = null;
+    saveAccount();
+    return accountOps.status();
+  },
+  async signOut() {
+    const s = account.session;
+    account = { session: null, verifier: null };
+    saveAccount();
+    if (s) await backend("/auth/v1/logout", { method: "POST", token: s.access }).catch(() => undefined);
+    return accountOps.status();
+  },
+  async call(req) {
+    if (!req || typeof req.path !== "string" || !BACKEND_PATHS.test(req.path)) throw new Error("Prism doesn't make that request");
+    const method = ["GET", "POST", "DELETE"].indexOf(req.method) === -1 ? "GET" : req.method;
+    if (req.body !== undefined && JSON.stringify(req.body).length > 400000) throw new Error("too large");
+    // The public theme list needs no sign-in; everything else does.
+    const open = method === "GET" && req.path.indexOf("/rest/v1/theme_submissions") === 0;
+    const token = open && !account.session ? undefined : await accountToken();
+    let body = req.body;
+    let prefer;
+    if (method === "POST" && req.path.indexOf("/rest/v1/prism_settings") === 0) {
+      // The row is always the signed-in person's own; the page doesn't get to say whose.
+      body = { user_id: account.session.userId, data: body && body.data, updated_at: new Date().toISOString() };
+      prefer = "resolution=merge-duplicates,return=minimal";
+    }
+    return backend(req.path, { method, body, token, prefer });
+  },
+};
+
+// ---------------------------------------------------------------- pictures
+//
+// Discord's page may only load pictures from Discord's own addresses, so a
+// theme's background is fetched here and handed over as data. Pictures only,
+// https only, nothing on this computer or its network.
+
+const MAX_IMAGE = 8 * 1024 * 1024;
+const LOCAL_HOST = /^(?:localhost|.*\.local|.*\.internal|\[.*\]|127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|0\.)/i;
+
+async function fetchImage(url) {
+  let parsed;
+  try {
+    parsed = new URL(String(url));
+  } catch (_) {
+    throw new Error("bad address");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || LOCAL_HOST.test(parsed.hostname)) throw new Error("only pictures at public https addresses");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await fetch(parsed.href, { signal: controller.signal, credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer" });
+    const final = new URL(res.url);
+    if (final.protocol !== "https:" || LOCAL_HOST.test(final.hostname)) throw new Error("only pictures at public https addresses");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const type = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!/^image\/(?:png|jpeg|webp|gif|avif)$/.test(type)) throw new Error("that address isn't a picture");
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length > MAX_IMAGE) throw new Error("the picture is too large");
+    return { type, base64: bytes.toString("base64") };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ---------------------------------------------------------------- who may ask
 
 /** Only Discord's own page, top frame. */
@@ -330,6 +516,17 @@ function start() {
     } finally {
       clearTimeout(timer);
     }
+  });
+
+  ipcMain.handle("prism:account", (event, op, arg) => {
+    if (!allowed(event)) throw new Error("not allowed");
+    if (!Object.prototype.hasOwnProperty.call(accountOps, op)) throw new Error("unknown operation");
+    return accountOps[op](arg);
+  });
+
+  ipcMain.handle("prism:image", (event, url) => {
+    if (!allowed(event)) throw new Error("not allowed");
+    return fetchImage(url);
   });
 
   const done = new WeakSet();

@@ -28,6 +28,9 @@ const { contextBridge, ipcRenderer, webFrame } = require("electron");
     fs: { read: file("read"), write: file("write"), delete: file("delete"), exists: file("exists"), list: file("list") },
     log: (lines) => ipcRenderer.send("prism:log", lines),
     fetchText: (url) => ipcRenderer.invoke("prism:fetch", String(url)),
+    // The Prism account lives in the main process; the page asks by name and never holds the sign-in.
+    account: (op, arg) => ipcRenderer.invoke("prism:account", String(op), arg),
+    image: (url) => ipcRenderer.invoke("prism:image", String(url)),
   };
 
   try {
