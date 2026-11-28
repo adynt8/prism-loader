@@ -1,4 +1,4 @@
-# Public keys that Prism builds must be signed with, one per line.
+# Public keys that Pillar builds must be signed with, one per line.
 # Each is a P-256 public key as 130 hex characters (04, then X, then Y);
 # `node scripts/sign.mjs --public` in adynt8/prism prints one.
 #

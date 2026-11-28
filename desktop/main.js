@@ -1,8 +1,8 @@
-// Prism desktop loader, main-process half.
+// Pillar desktop loader, main-process half.
 //
 // Discord's desktop_core/index.js requires this file before Discord's own
 // core. It adds one extra preload script to Discord's windows and answers
-// that script's requests: the Prism runtime to run, and files inside Prism's
+// that script's requests: the Pillar runtime to run, and files inside Pillar's
 // own data folder. It does not touch Discord's files, cookies, requests or
 // security settings.
 "use strict";
@@ -15,12 +15,12 @@ const { app, ipcMain, session, shell } = electron;
 const crypto = require("crypto");
 const { readKeys, verify } = require("./verify");
 
-const LOADER_VERSION = "0.3.1";
+const LOADER_VERSION = "0.3.2";
 const DEFAULT_BUNDLE_URL = "https://raw.githubusercontent.com/adynt8/prism-builds/main/prism-desktop.js";
 const FETCH_TIMEOUT_MS = 3000;
 const MAX_DOWNLOAD = 5 * 1024 * 1024;
 const MAX_LOG = 8 * 1024 * 1024;
-// The only places the runtime fetches from: Prism's published files. Any
+// The only places the runtime fetches from: Pillar's published files. Any
 // script on Discord's page can reach this bridge, so it is not a general
 // way to fetch addresses from outside the browser's own rules.
 const FETCH_ALLOWED = /^https:\/\/raw\.githubusercontent\.com\/adynt8\/prism-(?:builds|store)\/[A-Za-z0-9._~\/-]+(?:\?[A-Za-z0-9=&._-]*)?$/;
@@ -35,7 +35,7 @@ const LOG = path.join(ROOT, "prism.log");
 const PRELOAD = path.join(__dirname, "preload.js");
 // The newest build accepted so far; an older one is refused even if signed.
 const STATE = path.join(ROOT, "update-state.json");
-// Prism's public signing keys, installed next to this file.
+// Pillar's public signing keys, installed next to this file.
 const KEYS = readKeys(path.join(__dirname, "signing-keys.txt"));
 
 // ---------------------------------------------------------------- log
@@ -239,7 +239,7 @@ const fileOps = {
   },
 };
 
-// ---------------------------------------------------------------- the Prism account
+// ---------------------------------------------------------------- the Pillar account
 //
 // Signing in, and every request to the account backend, happens here in the
 // main process. The page asks for things by name ("save my settings") and
@@ -373,7 +373,7 @@ const accountOps = {
     return accountOps.status();
   },
   async call(req) {
-    if (!req || typeof req.path !== "string" || !BACKEND_PATHS.test(req.path)) throw new Error("Prism doesn't make that request");
+    if (!req || typeof req.path !== "string" || !BACKEND_PATHS.test(req.path)) throw new Error("Pillar doesn't make that request");
     const method = ["GET", "POST", "DELETE"].indexOf(req.method) === -1 ? "GET" : req.method;
     if (req.body !== undefined && JSON.stringify(req.body).length > 400000) throw new Error("too large");
     // The public theme list needs no sign-in; everything else does.
@@ -451,7 +451,7 @@ function start() {
 
   const bundle = loadBundle().then(
     (b) => {
-      log(b.code ? "Using " + b.source + " runtime (" + b.code.length + " bytes)" : "No runtime available; Discord starts without Prism");
+      log(b.code ? "Using " + b.source + " runtime (" + b.code.length + " bytes)" : "No runtime available; Discord starts without Pillar");
       return b;
     },
     (e) => {
@@ -504,7 +504,7 @@ function start() {
   ipcMain.handle("prism:fetch", async (event, url) => {
     if (!allowed(event)) throw new Error("not allowed");
     if (typeof url !== "string" || url.length > 600 || !FETCH_ALLOWED.test(url) || url.includes("..")) {
-      throw new Error("Prism only fetches its own published files");
+      throw new Error("Pillar only fetches its own published files");
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);

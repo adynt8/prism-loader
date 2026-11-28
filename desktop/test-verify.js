@@ -26,12 +26,12 @@ assert.deepStrictEqual(verify(Buffer.from(code), good, "desktop", [hex], 500), {
 assert.match(verify(code + " ", good, "desktop", [hex], 0).why, /doesn't match/, "a changed build is refused");
 assert.match(verify(code, good, "ios", [hex], 0).why, /signed for desktop/, "a build for another platform is refused");
 assert.match(verify(code, good, "desktop", [hex], 501).why, /older than/, "an older build is refused");
-assert.match(verify(code, signed(code, "desktop", 500, other.privateKey), "desktop", [hex], 0).why, /wasn't made with a Prism key/);
-assert.match(verify(code, good, "desktop", [], 0).why, /wasn't made with a Prism key/, "no keys, nothing verifies");
+assert.match(verify(code, signed(code, "desktop", 500, other.privateKey), "desktop", [hex], 0).why, /wasn't made with a Pillar key/);
+assert.match(verify(code, good, "desktop", [], 0).why, /wasn't made with a Pillar key/, "no keys, nothing verifies");
 // Changing the signed fields without re-signing fails.
 const bumped = JSON.parse(good);
 bumped.seq = 9999;
-assert.match(verify(code, JSON.stringify(bumped), "desktop", [hex], 0).why, /wasn't made with a Prism key/, "the sequence number is covered by the signature");
+assert.match(verify(code, JSON.stringify(bumped), "desktop", [hex], 0).why, /wasn't made with a Pillar key/, "the sequence number is covered by the signature");
 for (const junk of ["", "not json", "{}", '{"v":2}', JSON.stringify({ v: 1, platform: "desktop", seq: -1, sha256: "x", sig: "x" })]) {
   assert.strictEqual(verify(code, junk, "desktop", [hex], 0).ok, false);
 }

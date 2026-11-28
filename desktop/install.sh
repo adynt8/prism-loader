@@ -1,15 +1,15 @@
 #!/bin/bash
-# Adds Prism to the Discord desktop app on this computer (macOS or Linux).
+# Adds Pillar to the Discord desktop app on this computer (macOS or Linux).
 #
-#   ./install.sh              add Prism to every Discord found
+#   ./install.sh              add Pillar to every Discord found
 #   ./install.sh status       show what is installed where
-#   ./install.sh uninstall    remove Prism again
+#   ./install.sh uninstall    remove Pillar again
 #
-# It copies two small scripts into Prism's own folder and adds one line to a
+# It copies two small scripts into Pillar's own folder and adds one line to a
 # loader file Discord keeps in your user folder. Discord.app itself is not
 # modified. Quit Discord completely before running, and open it again after.
 #
-# Discord replaces that loader file when it updates itself. If Prism
+# Discord replaces that loader file when it updates itself. If Pillar
 # disappears after an update, run this again.
 set -euo pipefail
 
@@ -58,19 +58,19 @@ for name in discord discordptb discordcanary; do
     if grep -qF "$MARK" "$index"; then has=1; else has=0; fi
     case "$ACTION" in
       status)
-        if [ $has = 1 ]; then echo "$label: Prism installed"; else echo "$label: not installed"; fi
+        if [ $has = 1 ]; then echo "$label: Pillar installed"; else echo "$label: not installed"; fi
         ;;
       install)
         rest="$(grep -vF "$MARK" "$index" || true)"
         printf '%s\n%s\n' "$LINE" "$rest" > "$index.prism-tmp"
         mv "$index.prism-tmp" "$index"
-        echo "$label: Prism added"
+        echo "$label: Pillar added"
         ;;
       uninstall)
         if [ $has = 1 ]; then
           grep -vF "$MARK" "$index" > "$index.prism-tmp" || true
           mv "$index.prism-tmp" "$index"
-          echo "$label: Prism removed"
+          echo "$label: Pillar removed"
         else
           echo "$label: nothing to remove"
         fi
@@ -89,13 +89,13 @@ case "$ACTION" in
   install)
     echo
     echo "Done. Quit Discord completely (Cmd+Q) and open it again."
-    echo "Look for the small Prism button in the bottom right corner."
-    echo "Prism's files and log are in: $PRISM"
+    echo "Look for the small Pillar button in the bottom right corner."
+    echo "Pillar's files and log are in: $PRISM"
     ;;
   uninstall)
     rm -rf "$LOADER"
     echo
     echo "Done. Quit Discord completely and open it again."
-    echo "Your Prism settings are still in $PRISM; delete that folder to remove them too."
+    echo "Your Pillar settings are still in $PRISM; delete that folder to remove them too."
     ;;
 esac

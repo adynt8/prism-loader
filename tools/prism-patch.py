@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Prism patcher: adds Prism.dylib to your own decrypted Discord IPA.
+"""Pillar patcher: adds Prism.dylib to your own decrypted Discord IPA.
 
     python3 prism-patch.py Discord.ipa
-    python3 prism-patch.py Discord.ipa --dylib Prism.dylib -o Discord-Prism.ipa
+    python3 prism-patch.py Discord.ipa --dylib Prism.dylib -o Discord-Pillar.ipa
     python3 prism-patch.py Discord.ipa --strip-extensions --embed-bundle prism.js
 
 What it does, in order:
@@ -36,7 +36,7 @@ LOAD_PATH = "@executable_path/Frameworks/" + DYLIB_NAME
 BUNDLE_DIR = "Prism"  # <App>.app/Prism/prism.js, read by the loader
 DISCORD_BUNDLE_ID = "com.hammerandchisel.discord"
 LOCAL_NETWORK_REASON = (
-    "Prism uses your local network to load plugins from a development server on your computer."
+    "Pillar uses your local network to load plugins from a development server on your computer."
 )
 
 # Mach-O constants (mach-o/loader.h, mach-o/fat.h)
@@ -437,7 +437,7 @@ def check_encryption(app):
             encrypted.append(os.path.relpath(path, app))
     if encrypted:
         raise PatchError(
-            "this IPA is still FairPlay-encrypted (%s). Prism only works on a decrypted IPA "
+            "this IPA is still FairPlay-encrypted (%s). Pillar only works on a decrypted IPA "
             "that you dumped from your own device." % ", ".join(encrypted[:5])
         )
 
@@ -582,12 +582,12 @@ def patch(ipa, dylib, out, bundle=None, strip=False):
 def main(argv=None):
     here = os.path.dirname(os.path.abspath(__file__))
     p = argparse.ArgumentParser(
-        description="Add Prism to your own decrypted Discord IPA.",
+        description="Add Pillar to your own decrypted Discord IPA.",
         epilog="Install the result with SideStore or AltStore; they sign it with your Apple ID.",
     )
     p.add_argument("ipa", help="your decrypted Discord .ipa")
     p.add_argument("--dylib", default=os.path.join(here, DYLIB_NAME), help="path to Prism.dylib (default: next to this script)")
-    p.add_argument("-o", "--output", help="output path (default: <input>-Prism.ipa)")
+    p.add_argument("-o", "--output", help="output path (default: <input>-Pillar.ipa)")
     p.add_argument("--embed-bundle", metavar="PRISM_JS", help="also ship this prism.js inside the app")
     p.add_argument("--strip-extensions", action="store_true",
                    help="remove app extensions (free Apple IDs are limited to 10 app IDs a week)")
@@ -595,7 +595,7 @@ def main(argv=None):
     args = p.parse_args(argv)
 
     ipa = os.path.abspath(args.ipa)
-    out = os.path.abspath(args.output or os.path.splitext(ipa)[0] + "-Prism.ipa")
+    out = os.path.abspath(args.output or os.path.splitext(ipa)[0] + "-Pillar.ipa")
     try:
         if not os.path.isfile(ipa):
             raise PatchError("no such file: %s" % args.ipa)

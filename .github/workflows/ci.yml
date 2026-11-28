@@ -47,9 +47,9 @@ jobs:
         run: make -C native package
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Prism-package
+          name: Pillar-package
           path: native/build/Prism-*.zip
-      # The web patcher on the Prism site adds this file to people's own IPAs.
+      # The web patcher on the Pillar site adds this file to people's own IPAs.
       # It is served from the dist branch because that address can be read by
       # a web page; build artifacts can't.
       - name: Publish the dylib for the web patcher

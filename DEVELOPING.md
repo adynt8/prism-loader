@@ -1,8 +1,8 @@
-# Developing the Prism loader
+# Developing the Pillar loader
 
-This repository is the part of Prism that gets Prism into the app:
+This repository is the part of Pillar that gets Pillar into the app:
 
-- `native/` builds `Prism.dylib`, which loads the Prism runtime into Discord's
+- `native/` builds `Prism.dylib`, which loads the Pillar runtime into Discord's
   React Native before Discord's own code.
 - `tools/prism-patch.py` is the script people run on their own decrypted IPA
   to add the dylib.
@@ -77,7 +77,7 @@ How it works:
   and `-[RCTCxxBridge executeApplicationScript:url:async:]` (bridge fallback).
   Each calls the original three times, once per instance: a one-line prelude
   (`globalThis.__PRISM_NATIVE__` with the loader version and `boot.json`), then
-  Prism's runtime, then Discord's bundle. If React Native isn't loaded yet when the dylib starts, hooks go
+  Pillar's runtime, then Discord's bundle. If React Native isn't loaded yet when the dylib starts, hooks go
   in as soon as its image appears.
 - **Bundle source**, first that works: `devServerURL` from `config.json`
   (`<url>/prism.js`, 3 s timeout) → cached `Documents/Prism/prism.js` →
@@ -104,24 +104,24 @@ How it works:
 }
 ```
 
-`enabled: false` turns Prism off without reinstalling. With no `bundleURL`,
-updates come from Prism's published builds; `"updates": false` turns
+`enabled: false` turns Pillar off without reinstalling. With no `bundleURL`,
+updates come from Pillar's published builds; `"updates": false` turns
 updating off. `bundleURL` must be
 https; `devServerURL` may be plain http, which needs the app to allow it under
 App Transport Security (the loader logs when ATS blocks it).
 
 ## Reading logs
 
-Every Prism line, native and JS, goes to two places:
+Every Pillar line, native and JS, goes to two places:
 
 - **`Documents/Prism/prism.log`**, started fresh each launch, readable in the
   Files app. JS lines get there through `POST https://prism.local/log` once
   `fetch` exists; lines from before that are queued, not lost.
-- **The system log**, through `os_log` (subsystem `app.prism`), with Prism's
+- **The system log**, through `os_log` (subsystem `app.prism`), with Pillar's
   text marked public so Console doesn't show `<private>`.
 
 Native lines start with `[Prism]` and JS lines with `[Prism:<scope>]`, so one
-search for `Prism` catches both. `status.json` in the same folder is a
+search for `Pillar` catches both. `status.json` in the same folder is a
 snapshot of what worked this launch: theme engine, experiments hook,
 settings injection (`waiting` → `config-patched` → `section-added`), running
 built-ins, plugin count.
@@ -131,10 +131,10 @@ In Console.app:
 1. Connect the iPhone by USB, unlock it, and tap Trust if asked. If Console
    shows nothing at all for the device, open Xcode → Window → Devices and
    Simulators once to pair it.
-2. Pick the iPhone under Devices, click **Start**, search `Prism`.
+2. Pick the iPhone under Devices, click **Start**, search `Pillar`.
 3. Force-quit and reopen Discord; Console only shows lines from after Start.
 
-Without a Mac, `idevicesyslog | grep Prism` (libimobiledevice) does the same.
+Without a Mac, `idevicesyslog | grep Pillar` (libimobiledevice) does the same.
 
 Lines worth knowing:
 
@@ -145,14 +145,14 @@ Lines worth knowing:
 | `[Prism] Using … bundle (… bytes)` | Which bundle won (dev server, cache, app, embedded) |
 | `[Prism] Dev server … unavailable (…)` | Why the dev server was skipped (timeout, ATS, HTTP status) |
 | `[Prism] Injecting … into RCTInstance` | The prelude and runtime were handed to Hermes |
-| `[Prism:core] Prism 0.1.0 loaded` | The JS runtime ran |
+| `[Prism:core] Pillar 0.1.0 loaded` | The JS runtime ran |
 | `[Prism:core] Environment ready` | Discord's InitializeCore ran; fetch/timers exist |
 | `[Prism:themes] Colour resolver patched` | Themes can work in this build |
 | `[Prism:experiments] DeveloperExperimentStore wrapped` | Experiments toggle can work |
-| `[Prism:settings] Settings config patched` / `Prism section added` | The settings section is in place |
+| `[Prism:settings] Settings config patched` / `Pillar section added` | The settings section is in place |
 
 If one of the last three never appears, Discord renamed something: tap
-**Export diagnostics** (Prism settings → Help) and look in
+**Export diagnostics** (Pillar settings → Help) and look in
 `Prism/debug/modules.json` for the new names.
 
 From JS, `fetch("https://prism.local/info")` returns the loader version,

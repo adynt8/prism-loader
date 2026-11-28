@@ -1,7 +1,7 @@
-// Prism desktop loader, page half. Runs in Discord's window before Discord's
+// Pillar desktop loader, page half. Runs in Discord's window before Discord's
 // scripts, next to Discord's own preload (which is left alone). It asks the
-// main-process half for the Prism runtime, gives the page a small bridge to
-// Prism's data folder, and runs the runtime in the page.
+// main-process half for the Pillar runtime, gives the page a small bridge to
+// the Prism folder, and runs the runtime in the page.
 "use strict";
 
 const { contextBridge, ipcRenderer, webFrame } = require("electron");
@@ -28,7 +28,7 @@ const { contextBridge, ipcRenderer, webFrame } = require("electron");
     fs: { read: file("read"), write: file("write"), delete: file("delete"), exists: file("exists"), list: file("list") },
     log: (lines) => ipcRenderer.send("prism:log", lines),
     fetchText: (url) => ipcRenderer.invoke("prism:fetch", String(url)),
-    // The Prism account lives in the main process; the page asks by name and never holds the sign-in.
+    // The Pillar account lives in the main process; the page asks by name and never holds the sign-in.
     account: (op, arg) => ipcRenderer.invoke("prism:account", String(op), arg),
     image: (url) => ipcRenderer.invoke("prism:image", String(url)),
   };

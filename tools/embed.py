@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes a copy of the Prism runtime as a C header, for the loader's embedded
+"""Writes a copy of the Pillar runtime as a C header, for the loader's embedded
 fallback bundle.
 
 Usage: embed.py <prism.js> <out.h>
@@ -16,7 +16,7 @@ def main() -> int:
     with open(src, "rb") as f:
         data = f.read()
     if len(data) < 1024:
-        print(f"{src} is only {len(data)} bytes; that is not a Prism runtime", file=sys.stderr)
+        print(f"{src} is only {len(data)} bytes; that is not a Pillar runtime", file=sys.stderr)
         return 1
     lines = []
     for i in range(0, len(data), 16):

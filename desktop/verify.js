@@ -1,4 +1,4 @@
-// Checks that a downloaded Prism runtime was signed by Prism, is for this
+// Checks that a downloaded Pillar runtime was signed by Pillar, is for this
 // platform, and is not older than the build already running. Plain Node, no
 // Electron, so it can be tested on its own.
 "use strict";
@@ -65,7 +65,7 @@ function verify(code, sigText, platform, keys, minSeq) {
       return false;
     }
   });
-  if (!signed) return { ok: false, why: "the signature wasn't made with a Prism key" };
+  if (!signed) return { ok: false, why: "the signature wasn't made with a Pillar key" };
   if (sig.seq < minSeq) return { ok: false, why: "it is older than the build already installed (" + sig.seq + " < " + minSeq + ")" };
   return { ok: true, seq: sig.seq };
 }

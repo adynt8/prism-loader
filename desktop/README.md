@@ -1,4 +1,4 @@
-# Prism for Discord on desktop
+# Pillar for Discord on desktop
 
 Early version: themes only. macOS and Linux; tested so far against a stand-in
 Electron app, not yet confirmed on a real Discord install.
@@ -13,17 +13,17 @@ cd prism-loader/desktop
 ./install.sh
 ```
 
-Open Discord again. There's a small Prism button in the bottom right corner;
+Open Discord again. There's a small Pillar button in the bottom right corner;
 it opens the theme list. Themes apply when Discord's appearance is dark.
 
-- `./install.sh status` shows where Prism is installed.
+- `./install.sh status` shows where Pillar is installed.
 - `./install.sh uninstall` removes it.
-- Discord replaces the file Prism hooks into when it updates itself. If the
+- Discord replaces the file Pillar hooks into when it updates itself. If the
   button is gone after an update, run `./install.sh` again.
 
 ## What it changes
 
-- Copies `main.js`, `preload.js`, `verify.js` and Prism's public signing keys to `Prism/loader` in your user
+- Copies `main.js`, `preload.js`, `verify.js` and Pillar's public signing keys to `Prism/loader` in your user
   Application Support folder (`~/.config` on Linux).
 - Adds one line to `discord_desktop_core/index.js`, a small loader file
   Discord keeps in your user folder. `Discord.app` is not modified.
@@ -33,7 +33,7 @@ nothing in it reads your token or acts as you.
 
 ## If something's wrong
 
-Everything is in the `Prism` folder next to Discord's own data folder
+Everything is in the `Pillar` folder next to Discord's own data folder
 (`~/Library/Application Support/Prism` on a Mac):
 
 | File | What it is |
@@ -43,9 +43,9 @@ Everything is in the `Prism` folder next to Discord's own data folder
 | `prism-desktop.js` | The runtime saved from the last download |
 | `update-state.json` | The newest signed build accepted; older ones are refused |
 | `data/status.json` | What worked this launch |
-| `data/debug/` | Written by **Export diagnostics** in the Prism panel |
+| `data/debug/` | Written by **Export diagnostics** in the Pillar panel |
 
-Set `"enabled": false` in `config.json` to turn Prism off without
+Set `"enabled": false` in `config.json` to turn Pillar off without
 uninstalling.
 
 ## How it works
