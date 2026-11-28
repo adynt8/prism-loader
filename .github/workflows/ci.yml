@@ -21,6 +21,8 @@ jobs:
 
   native:
     runs-on: macos-15
+    permissions:
+      contents: write # to publish the built dylib to the dist branch
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -44,3 +46,27 @@ jobs:
         with:
           name: Prism-package
           path: native/build/Prism-*.zip
+      # The web patcher on the Prism site adds this file to people's own IPAs.
+      # It is served from the dist branch because that address can be read by
+      # a web page; build artifacts can't.
+      - name: Publish the dylib for the web patcher
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/dist"
+          mkdir -p "$out"
+          cp native/build/Prism.dylib "$out/Prism.dylib"
+          version="$(cat VERSION)"
+          sha="$(shasum -a 256 "$out/Prism.dylib" | cut -d' ' -f1)"
+          size="$(wc -c < "$out/Prism.dylib" | tr -d ' ')"
+          printf '{ "version": "%s", "commit": "%s", "sha256": "%s", "size": %s }\n' "$version" "$GITHUB_SHA" "$sha" "$size" > "$out/info.json"
+          printf 'Built by CI from %s. Do not edit; see the main branch.\n' "$GITHUB_SHA" > "$out/README.md"
+          cd "$out"
+          git init -q -b dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Prism.dylib $version ($GITHUB_SHA)"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" dist
