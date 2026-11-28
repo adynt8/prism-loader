@@ -13,7 +13,7 @@ const path = require("path");
 
 const { app, ipcMain, session } = electron;
 
-const LOADER_VERSION = "0.1.0";
+const LOADER_VERSION = "0.1.1";
 const DEFAULT_BUNDLE_URL = "https://raw.githubusercontent.com/adynt8/prism-builds/main/prism-desktop.js";
 const FETCH_TIMEOUT_MS = 3000;
 const MAX_DOWNLOAD = 5 * 1024 * 1024;
@@ -70,7 +70,8 @@ function readConfig() {
 const config = readConfig();
 
 function channel() {
-  const name = (app.getName() || "").toLowerCase();
+  // The app's name, or failing that where it is installed, says which build this is.
+  const name = ((app.getName() || "") + " " + (process.execPath || "")).toLowerCase();
   if (name.includes("ptb")) return "ptb";
   if (name.includes("canary")) return "canary";
   if (name.includes("development")) return "development";
@@ -83,7 +84,10 @@ async function download(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { signal: controller.signal, redirect: "follow", cache: "no-store" });
+    // GitHub serves raw files from a cache for a few minutes; a changing
+    // query string asks for the current one.
+    const fresh = url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
+    const res = await fetch(fresh, { signal: controller.signal, redirect: "follow", cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const text = await res.text();
     if (text.length > MAX_DOWNLOAD) throw new Error("too large");
