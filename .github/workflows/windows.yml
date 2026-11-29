@@ -115,9 +115,13 @@ jobs:
             Start-Sleep -Seconds 5
             $found = Get-ChildItem -Path $root -Recurse -Filter index.js -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like "*\discord_desktop_core\index.js" } | Select-Object -First 1
             # Discord downloads its own parts on its first start. If the installer didn't start it, do.
-            if (-not $found -and -not $kicked -and $i -ge 12 -and -not (Get-Process -Name "${{ matrix.exe }}" -ErrorAction SilentlyContinue)) {
-              $exe = Get-ChildItem -Path $root -Filter "${{ matrix.exe }}.exe" -Recurse -Depth 1 -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($exe) { Write-Host "Starting $($exe.FullName)"; Start-Process -FilePath $exe.FullName; $kicked = $true }
+            # Started through Update.exe, the way its shortcut does: started directly, its
+            # updater refuses to install the version that's running ("host currently running").
+            if (-not $found -and -not $kicked -and $i -ge 12) {
+              Stop-Process -Name "${{ matrix.exe }}" -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 3
+              $update = Join-Path $root "Update.exe"
+              if (Test-Path $update) { Write-Host "Starting through $update"; Start-Process -FilePath $update -ArgumentList "--processStart", "${{ matrix.exe }}.exe"; $kicked = $true }
             }
             if ($i % 12 -eq 0) {
               $procs = (Get-Process -Name "${{ matrix.exe }}*" -ErrorAction SilentlyContinue | Measure-Object).Count
